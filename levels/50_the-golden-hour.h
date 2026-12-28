@@ -1,0 +1,11 @@
+{
+    .key = "the-golden-hour", .name = "The Golden Hour", .kind = KIND_RESCUE, .difficulty = 3,
+    .briefing = "A Car Has Left the Mountain Road at Night. The Hospital Is Ten Kilometers Away, There and Back.",
+    .map = MAP_ALPS, .timeOfDay = TIME_NIGHT,
+    .startX = 60.0f, .startZ = 420.0f,
+    .allowed = ALLOW_HELICOPTERS, .recommended = AIRCRAFT_H145,
+    .load = "Survivor",
+    .timeLimit = 600.0f, .medals = { 210.0f, 270.0f, 395.0f },
+    .objects = { { .type = OBJECT_CLIMBER, .x = -396.0f, .z = -4727.0f } },
+    .tasks = { HOVER(-396.0f, -4727.0f), LAND(190.0f, 420.0f) },
+},

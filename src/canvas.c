@@ -319,12 +319,26 @@ static int GlyphIndex(char c) {
     return code < 0 || code >= 96 ? '?' - 32 : code;
 }
 
+// Letters that only the skin of an aircraft needs, so they are not in the atlas:
+// six of the Cyrillic alphabet and one of the Spanish one. See canvas.h.
+static const GlyphSource paintedSources[] = {
+    { 4.5f, "M4,7L0,7L0,0L2.5,0A2.5,2,2,2,-90,90L0,4" },
+    { 3.8f, "M0,0L0,7L3.9,7" },
+    { 4.9f, "M0,7L2.6,2.4M5,7L1.9,0.9L1.1,0L0.3,0" },
+    { 5.3f, "a2.1,3.5,3.2,3.5,132,-132M2.2,3.6L5.3,3.6" },
+    { 6.4f, "a3.2,3.6,3.2,2.3,0,360M3.2,7.2L3.2,-0.2" },
+    { 5.0f, "M0,0L0.8,0.4L1.5,7L5,7L5,0" },
+    { 5.0f, "M0,0L0,7L5,0L5,7M1.1,8.4L1.9,8.9L3.1,8.4L3.9,8.9" },
+};
+
 static float GlyphAdvance(char c) { return c == ' ' ? SPACE_WIDTH : glyphSources[GlyphIndex(c)].width + SIDE_BEARING * 2.0f; }
 
 int GetLetterStrokes(char letter, Vector2 *points, int capacity, float *advance) {
     static Segment segments[MAX_SEGMENTS];
-    *advance = GlyphAdvance(letter);
-    int count = letter == ' ' ? 0 : ParseStrokes(glyphSources[GlyphIndex(letter)].strokes, segments), used = 0;
+    const bool painted = letter > 0 && letter <= COUNT_OF(paintedSources);
+    const GlyphSource *source = painted ? &paintedSources[letter - 1] : &glyphSources[GlyphIndex(letter)];
+    *advance = painted ? source->width + SIDE_BEARING * 2.0f : GlyphAdvance(letter);
+    int count = letter == ' ' ? 0 : ParseStrokes(source->strokes, segments), used = 0;
     for (int i = 0; i < count && used + 1 < capacity; i++) {
         points[used++] = segments[i].a;
         points[used++] = segments[i].b;

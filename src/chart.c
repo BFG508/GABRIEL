@@ -44,6 +44,13 @@ static Vector2 Place(Rectangle area, Vector2 world) {
 
 static bool IsLandingSpot(ObjectType type) { return type == OBJECT_RUNWAY || type == OBJECT_HELIPAD || type == OBJECT_CARRIER || type == OBJECT_FRIGATE || type == OBJECT_HOSPITAL; }
 
+// What a task looks for on the map, as in the mission itself.
+static bool IsPlaceOf(TaskType task, ObjectType type) {
+    if (task == TASK_MOOR) return type == OBJECT_MAST;
+    if (task == TASK_FOLLOW) return type == OBJECT_AIRPLANE;
+    return (task == TASK_LAND || task == TASK_TOUCH) && IsLandingSpot(type);
+}
+
 // Calls for every runway, pad and ship of the map and of the level.
 static const WorldObject *GetSpot(const LevelDef *level, int index) {
     const WorldObject *objects = NULL;
@@ -60,13 +67,13 @@ static void FindPoints(const LevelDef *level) {
     for (int i = 0; i < GetTaskCount(level); i++) {
         const Task *task = &level->tasks[i];
         Vector2 at = { task->x, task->z };
-        if (task->type == TASK_LAND) {      // Land on whatever is closest, as the mission does.
+        if (task->type == TASK_LAND || task->type == TASK_TOUCH || task->type == TASK_MOOR || task->type == TASK_FOLLOW) {      // Whatever is closest.
             float best = 1.0e9f;
             Vector2 wanted = at;
             const WorldObject *spot = NULL;
             for (int k = 0; (spot = GetSpot(level, k)) != NULL; k++) {
                 float distance = Vector2Distance(wanted, (Vector2){ spot->x, spot->z });
-                if (IsLandingSpot(spot->type) && distance < best) { best = distance; at = (Vector2){ spot->x, spot->z }; }
+                if (IsPlaceOf(task->type, spot->type) && distance < best) { best = distance; at = (Vector2){ spot->x, spot->z }; }
             }
         } else {
             at.x += GetLevelPathOffset(level, task->z);
@@ -193,9 +200,18 @@ static void DrawWaypoint(Vector2 at, TaskType type) {
         DrawStroke((Vector2){ at.x, at.y - 5.0f }, (Vector2){ at.x, at.y + 5.0f }, 3.0f, course);
         return;
     }
+    if (type == TASK_CLIMB || type == TASK_SPEED) {     // No place to reach, only a direction: up, or faster.
+        Vector2 d = type == TASK_CLIMB ? (Vector2){ 0.0f, -1.0f } : (Vector2){ 1.0f, 0.0f }, n = { -d.y, d.x };
+        for (int pass = 0; pass < 2; pass++) {
+            float size = pass == 0 ? 11.0f : 7.5f, back = size * 0.62f;
+            Vector2 tip = Vector2Add(at, Vector2Scale(d, size)), base = Vector2Subtract(at, Vector2Scale(d, back));
+            FillTriangle2(tip, Vector2Add(base, Vector2Scale(n, size * 0.85f)), Vector2Subtract(base, Vector2Scale(n, size * 0.85f)), pass == 0 ? paper : course);
+        }
+        return;
+    }
     float r = type == TASK_GATE ? 3.4f : 5.2f;
     FillDot(at, r + 1.6f, course);
-    if (type != TASK_LAND) FillDot(at, r - 0.6f, paper);
+    if (type != TASK_LAND && type != TASK_DITCH && type != TASK_MOOR) FillDot(at, r - 0.6f, paper);
 }
 
 static void DrawStart(Vector2 at, Vector2 toward) {
@@ -267,29 +283,33 @@ void DrawMissionChart(Rectangle area, int index, float progress) {
 
 // --- Progress --------------------------------------------------------------
 
+int GetFirstShown(int last, int count) {
+    int end = (int)Clamp((float)last + 1.0f, (float)PROGRESS_LEVELS, (float)count);
+    return end > PROGRESS_LEVELS ? end - PROGRESS_LEVELS : 0;
+}
+
 void DrawProgressRoute(float x, float y, float width, const Profile *profile) {
     static const float heights[5] = { 0.0f, -7.0f, -3.0f, 6.0f, 3.0f };
     const Color medals[3] = { COLOR_GOLD, COLOR_SILVER, COLOR_BRONZE };
     Vector2 previous = { 0 };
     bool foundNext = false;
-    int count = GetLevelCount();
-    // With many missions the waypoints get smaller instead of overlapping.
-    float step = (width - 12.0f) / (float)(count > 1 ? count - 1 : 1), size = fminf(step / 11.0f, 1.0f);
+    int begin = GetFirstShown(profile->lastLevel, GetLevelCount()), count = (int)fminf((float)GetLevelCount(), (float)PROGRESS_LEVELS);
+    float step = (width - 12.0f) / (float)(count > 1 ? count - 1 : 1);
     for (int pass = 0; pass < 2; pass++) {
         for (int i = 0; i < count; i++) {
-            Vector2 at = { x + 6.0f + step * (float)i, y + heights[i % 5] };
-            float best = GetBestOfBoth(profile, i);
+            Vector2 at = { x + 6.0f + step * (float)i, y + heights[(begin + i) % 5] };
+            float best = GetBestOfBoth(profile, begin + i);
             if (pass == 0) {
                 if (i > 0) DrawStroke(previous, at, 1.6f, WithAlpha(COLOR_IVORY, 0.45f));
                 previous = at;
             } else if (best > 0.0f) {
-                int medal = GetMedal(GetLevel(i), best);
-                FillDot(at, 5.0f * size, medal < 3 ? medals[medal] : COLOR_IVORY);
+                int medal = GetMedal(GetLevel(begin + i), best);
+                FillDot(at, 5.0f, medal < 3 ? medals[medal] : COLOR_IVORY);
             } else {
-                bool next = !foundNext;
+                bool first = !foundNext;
                 foundNext = true;
-                FillDot(at, next ? 6.0f : 3.4f * size, next ? COLOR_ACCENT : COLOR_IVORY);
-                FillDot(at, next ? 3.0f : 1.8f * size, COLOR_INK);
+                FillDot(at, first ? 6.0f : 3.4f, first ? COLOR_ACCENT : COLOR_IVORY);
+                FillDot(at, first ? 3.0f : 1.8f, COLOR_INK);
             }
         }
     }

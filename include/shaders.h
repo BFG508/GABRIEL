@@ -14,7 +14,8 @@
 #define SHADER_VERSION "#version 120\n"
 #endif
 
-typedef enum ShaderId { SHADER_LIT, SHADER_TERRAIN, SHADER_TREE, SHADER_TREE_FADE, SHADER_WATER, SHADER_SKY, SHADER_SPRITE, SHADER_DEPTH, SHADER_SCREEN, SHADER_COUNT } ShaderId;
+// SHADER_STAGE is SHADER_LIT at its best in every quality, for the hangar: one aircraft and no world around it.
+typedef enum ShaderId { SHADER_LIT, SHADER_STAGE, SHADER_TERRAIN, SHADER_TREE, SHADER_TREE_FADE, SHADER_WATER, SHADER_SKY, SHADER_SPRITE, SHADER_DEPTH, SHADER_SCREEN, SHADER_COUNT } ShaderId;
 
 // Texture units, expressed as raylib material maps so that DrawMesh() binds them.
 #define MAP_NOISE MATERIAL_MAP_ALBEDO
@@ -29,6 +30,7 @@ typedef struct Atmosphere {
     float stars, moon;          // 0..1
     float exposure;
     float lamps;                // How strongly the runway and window lights glow.
+    float depth;                // 0..1, how much of the sea shows far below the horizon.
 } Atmosphere;
 
 typedef struct FrameUniforms {

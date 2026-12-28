@@ -15,18 +15,20 @@ This document collects the shared instructions for **GABRIEL**, a flight game in
 |:---|:---|
 | Screens, menus and the game loop | `src/app.c`, with the controls of `src/widgets.c` and the text and shapes of `src/canvas.c` |
 | Flight display, touch controls, mission charts | `src/hud.c`, `src/touch.c`, `src/chart.c` |
-| Hangar: its screen, the pieces and their stories, what the skin hides | `src/hangar.c`, `src/kit.c`, `src/kit_data.c`, `src/machinery.c` |
+| Hangar: its screen, the pieces and their stories, what the skin hides | `src/hangar.c`, `src/kit.c`, `src/kit_data.c`, `src/kit_jets.c`, `src/kit_giants.c`, `src/kit_classics.c`, `src/machinery.c` |
 | Logo of the studio before the title | `src/studio.c` |
 | Data of the aircraft | `src/aircraft.c` |
+| Shapes of the aircraft, with the parts that several share | `src/aircraft_models.c`, `src/jets.c`, `src/giants.c`, `src/classics.c`, `src/airframe.c` |
 | Missions, one file each, and the guide to add more | `levels/`, listed in `levels/all.h` and read by `src/levels.c` |
 | Physics, mission rules, terrain and objects | `src/flight.c`, `src/mission.c`, `src/world.c` |
 | Autopilot, and the controls that it shows | `src/autopilot.c`, `src/demo.c` |
-| Drawing: scene, shaders, models, effects | `src/render.c`, `src/shaders.c`, `src/aircraft_models.c`, `src/scenery.c`, `src/terrain.c`, `src/trees.c`, `src/fastmesh.c`, `src/effects.c` |
+| Drawing: scene, shaders, models, effects | `src/render.c`, `src/shaders.c`, `src/scenery.c`, `src/terrain.c`, `src/trees.c`, `src/fastmesh.c`, `src/effects.c` |
 | Resolution of the scene, transitions, timing of each frame, work beside the game | `src/target.c`, `src/pace.c`, `src/worker.c` |
 | Sound and music | `src/audio.c`, `src/music.c` |
 | Settings, times and saves | `src/profile.c` |
 | Frame rates, resolutions and the choice of Balanced | `src/options.c` |
 | What each system does differently | `src/platform.c`, `android/native.c`, `android/sound.c` |
+| Number of the version, for every build | `VERSION` |
 | Builds | `Makefile`, `android/build.sh`, `linux/build.sh` |
 | Tests | `tests/` |
 | Logo, its proposals and screenshots | `brand/` |
@@ -63,25 +65,27 @@ The look of GABRIEL wins over any default in a skill.
 - The logo of Zoriox Entertainment always appears before the title screen, for two seconds at least. It has its own night blue, and `src/studio.c` repeats the shapes of `brand/zoriox.svg`, so change them together.
 - The title screen shows below GABRIEL what the name means: General Aviation & Basic Raylib Interactive Engine Layer.
 - A phone never shows the keys of a computer, and a computer never shows the touch controls. A gamepad may appear on both, and on a phone it replaces the touch controls. `src/input.c` decides it.
-- An aircraft never carries the word GABRIEL. It has the markings and the details of the real one.
+- The aircraft always follow the order of `AircraftId` in `include/aircraft.h`: by family, and inside each one from the lightest to the heaviest, with the Cessna first because it is the one to learn with. The lists, the README and the pictures use it too. `make test` checks it.
+- An aircraft never carries the word GABRIEL. It has the markings and the details of the real one, except for the fins of the Hindenburg. There are two editions: `GABRIEL` leaves them without a flag, and `GABRIEL-Historical`, built with `GABRIEL_HISTORICAL`, shows the swastikas of 1936 only as history. Pictures of the repository use the first one.
 - A row or a button is taller on a touch screen. Use `GetRowHeight()`.
 
 ## Repository
 
 - Run `git status --short` before you edit. Keep changes that are not yours.
 - Commit, push, or move branches only when the owner asks.
+- Name a mission file with its place and its key, `NN_key.h`, such as `17_canyon-run.h`. If its place in `levels/all.h` changes, rename it. `.github/checks.sh` checks it.
 - `android/signing/` holds the key of the APK. Never open, print, copy or publish what is inside. Only `android/build.sh` reads it.
 - Never commit `dist/`, `build/`, `third_party/`, or paths and personal data from someone's computer.
-- Keep the folders flat, and put every test in `tests/`.
+- Keep the folders flat, except for the two of `brand/proposals/`, and put every test in `tests/`.
 - Write files with LF.
 
 ## Rules for the code
 
 - Use C99 and raylib 5.5. Use another language only where a system leaves no choice.
-- The logo is `brand/logo.svg`. `brand/gabriel.ico`, `src/icon.c` and the icons in `android/res/` repeat its shapes, so change them together. Keep every file of `brand/proposals/`.
+- The logo is `brand/logo.svg`. `brand/gabriel.ico`, `src/icon.c` and the icons in `android/res/` repeat its shapes, so change them together. Keep every file of `brand/proposals/`. It has one folder for each logo, `gabriel/` and `zoriox/`. The names say the round and the option, such as `gabriel/5-3-closed-helmet.svg`, so they sort in the order in which they were tried. Option 0 is the sheet with the whole round. The chosen ones are that one and `zoriox/1-2-bolt-and-belt.svg`.
 - Add no external assets. The code makes every model, map, sound, song and letter. The models stay in C, not in files such as `.obj` or `.glb`.
 - Keep an aircraft under 40,000 triangles, because phones draw it too. In the hangar, the pieces of one aircraft may reach 130,000. `make test` checks both.
-- If you change the shape of an aircraft, look at its pieces in the hangar. The rules of `src/kit_data.c` sort the triangles by their kind and their place.
+- If you change the shape of an aircraft, look at its pieces in the hangar. The rules of the `src/kit_*.c` files sort the triangles by their kind and their place.
 - Keep zero warnings with GCC and with Clang. The builds treat them as errors. Never silence one to make it pass. The only exception is `-Wno-unused-result`, for raylib on Linux.
 - Include every header that a file needs. Linux and Android do not bring the ones that Windows adds by accident.
 - The three builds compile every file in `src/`. A new file needs no other change.
@@ -115,9 +119,9 @@ git diff --check
 - On Windows, run `C:/raylib/w64devkit/bin/make` if `make` is not in the path.
 - `make test` keeps its saves in `build/test-data`. A test must never touch the saves of the player.
 - A test for a bug must fail with the code before the fix.
-- If you change a mission, the physics or a control, the autopilot must still finish every mission, and win the gold medal without a penalty with each device. `make fly LEVEL=key` tries one. Its hands must stay within the limits of a person, which are at the top of `include/demo.h`.
+- If you change a mission, the physics or a control, the autopilot must still finish every mission without a penalty, with every aircraft that it accepts and with each device, and win the gold medal with the recommended one. `make fly LEVEL=key` tries one. Its hands must stay within the limits of a person, which are at the top of `include/demo.h`.
 - If you change a screen, look at it in a wide window, a small one, a tall one and a phone shape.
-- Say what you did not check. Nobody has tried a real phone, a real gamepad, the tilt, or a Linux computer with its own graphics card yet.
+- Say what you did not check. The owner has played on a real phone. Nobody has tried a real gamepad, the tilt, or a Linux computer with its own graphics card yet.
 
 ## Maintaining this guide
 

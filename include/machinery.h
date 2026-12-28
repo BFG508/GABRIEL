@@ -8,7 +8,8 @@
 
 // Piston engines. The origin is the flange of the propeller.
 void AddFlatEngine(MeshBuilder *b, int cylindersOnASide);
-void AddVeeEngine(MeshBuilder *b);
+void AddVeeEngine(MeshBuilder *b, int cylinders);       // On each side.
+void AddRotaryEngine(MeshBuilder *b);
 
 // A jet engine with a part of its casing cut away, as in a museum.
 typedef struct Turbine {
@@ -18,6 +19,7 @@ typedef struct Turbine {
     int bypassPipes;            // Pipes that take air from the compressor to the back.
     float ductRadius;           // Of the outer duct, or 0 when there is none.
     bool afterburner;
+    bool plain;                 // Fewer bolts and holes, for an aircraft with many engines.
     Color casing;
 } Turbine;
 void AddTurbine(MeshBuilder *b, const Turbine *turbine);
@@ -35,7 +37,12 @@ void AddStarTracker(MeshBuilder *b);
 // For one person, from the place where the head rests.
 typedef enum SeatKind { SEAT_LIGHT, SEAT_METAL, SEAT_ARMORED, SEAT_EJECTION } SeatKind;
 void AddPilotSeat(MeshBuilder *b, Vector3 head, Color color, SeatKind kind);
-void AddSeatRow(MeshBuilder *b, int seats, float width, Color color);   // The origin is on the floor, at the middle.
+void AddSeatRow(MeshBuilder *b, int seats, float width, Color color, bool plain);   // The origin is on the floor, at the middle. A large cabin needs plain ones.
 void AddStretcher(MeshBuilder *b);
+
+void AddTruck(MeshBuilder *b, Color cab, Color bed);                    // The origin is on the floor, at the middle.
+void AddCrate(MeshBuilder *b, Vector3 size, Color color);               // The same.
+void AddBombLauncher(MeshBuilder *b, float length);
+void AddGasCell(MeshBuilder *b, float length, float front, float back); // For an airship. The last two are radii.
 
 #endif

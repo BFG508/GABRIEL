@@ -19,7 +19,7 @@
 
 static const char common[] =
     "uniform vec3 sunDirection, sunColor, skyLight, groundLight, zenithColor, horizonColor, cameraPosition;\n"
-    "uniform float visibility, time, exposure, lamps;\n"
+    "uniform float visibility, time, exposure, lamps, deep;\n"
     "vec3 SkyColor(vec3 d) {\n"
     "    float h = clamp(d.y, 0.0, 1.0);\n"
     "    float low = (1.0 - h) * (1.0 - h);\n"
@@ -28,13 +28,19 @@ static const char common[] =
     "    float wide = s * s * s * s * s * s;\n"
     "    return c + sunColor * (0.05 * wide + 0.10 * pow(wide, 10.0)) * (1.0 - 0.6 * h);\n"
     "}\n"
+    "vec3 AirColor(vec3 d) {\n"               // The sky, or the sea far below the horizon when the flight is very high.
+    "    vec3 c = SkyColor(normalize(vec3(d.x, max(d.y, 0.0), d.z)));\n"
+    "    vec3 sea = mix(horizonColor, zenithColor * 0.5 + horizonColor * vec3(0.04, 0.10, 0.20), smoothstep(0.02, 0.40, -d.y));\n"
+    "    return mix(c, sea, deep * step(d.y, 0.0));\n"
+    "}\n"
     "vec4 GetHaze(vec3 position) {\n"         // Color of the air and how much of it there is on the way.
     "    vec3 ray = position - cameraPosition;\n"
     "    float d = length(ray);\n"
     "    float k = d / visibility;\n"
     "    float f = clamp((1.0 - exp(-2.2 * k * sqrt(k) - 0.35 * k)) * 1.08, 0.0, 1.0);\n"
-    "    vec3 dir = ray / max(d, 0.001);\n"
-    "    return vec4(SkyColor(normalize(vec3(dir.x, max(dir.y, 0.0), dir.z))), f);\n"
+    "    vec2 side = abs(position.xz);\n"         // From very high the edge of the map would show, so it fades out.
+    "    f = max(f, deep * smoothstep(6500.0, 10000.0, max(side.x, side.y)) * smoothstep(2000.0, 5000.0, d));\n"
+    "    return vec4(AirColor(ray / max(d, 0.001)), f);\n"
     "}\n"
     "vec3 ApplyHaze(vec3 color, vec3 position) {\n"
     "    vec4 haze = GetHaze(position);\n"
@@ -336,8 +342,7 @@ static const char skyFragment[] =
     "float Hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n"
     "void main() {\n"
     "    vec3 d = normalize(direction);\n"
-    "    vec3 up = normalize(vec3(d.x, max(d.y, 0.0), d.z));\n"
-    "    vec3 color = SkyColor(up);\n"
+    "    vec3 color = AirColor(d);\n"
     "    float s = max(dot(d, sunDirection), 0.0);\n"
     "    if (stars > 0.0) {\n"
     "        vec2 q = vec2(atan(d.z, d.x) * 90.0, d.y * 120.0);\n"
@@ -439,6 +444,7 @@ typedef struct ShaderSource { const char *vertex, *fragment; bool common, shadow
 
 static const ShaderSource sources[SHADER_COUNT] = {
     [SHADER_LIT] = { litVertex, litFragment, true, true, false },
+    [SHADER_STAGE] = { litVertex, litFragment, true, true, false },
     [SHADER_TERRAIN] = { terrainVertex, terrainFragment, true, true, true },
     [SHADER_TREE] = { treeVertex, treeFragment, true, true, true },
     [SHADER_TREE_FADE] = { treeVertex, treeFragment, true, true, true },
@@ -471,8 +477,10 @@ bool LoadGameShaders(int shadowTaps, bool detail) {
     for (int i = 0; i < SHADER_COUNT; i++) {
         if (!loadedBefore) AnswerSystem();
         const ShaderSource *source = &sources[i];
+        bool best = i == SHADER_STAGE;
+        if (best && shadowTaps > 4 && detail) continue;     // The other one is already as good.
         snprintf(vertex, sizeof(vertex), "%s%s%s", VERTEX_HEADER, source->airy ? common : "", source->vertex);
-        snprintf(fragment, sizeof(fragment), "%s#define SHADOW_TAPS %d\n%s%s%s%s%s", FRAGMENT_HEADER, shadowTaps, detail ? "#define DETAIL\n" : "", i == SHADER_TREE_FADE ? "#define FADE\n" : "",
+        snprintf(fragment, sizeof(fragment), "%s#define SHADOW_TAPS %d\n%s%s%s%s%s", FRAGMENT_HEADER, best ? 9 : shadowTaps, detail || best ? "#define DETAIL\n" : "", i == SHADER_TREE_FADE ? "#define FADE\n" : "",
                  source->common ? common : "", source->shadows ? shadows : "", source->fragment);
         shaders[i] = LoadShaderFromMemory(vertex, fragment);
         if (!IsShaderValid(shaders[i])) { ok = false; continue; }
@@ -496,6 +504,7 @@ void UnloadGameShaders(void) {
 Shader GetGameShader(ShaderId id) { return shaders[id]; }
 
 static void SetUniform(ShaderId id, const char *name, const void *value, int type) {
+    if (shaders[id].id == 0) return;
     int location = FindUniform(id, name);
     if (location >= 0) SetShaderValue(shaders[id], location, value, type);
 }
@@ -506,7 +515,7 @@ void SetUniformVec3(ShaderId id, const char *name, Vector3 value) { SetUniform(i
 
 void SetAtmosphere(const Atmosphere *atmosphere) {
     for (int i = 0; i < SHADER_COUNT; i++) {
-        if (!sources[i].common) continue;
+        if (!sources[i].common || shaders[i].id == 0) continue;
         ShaderId id = (ShaderId)i;
         SetUniformVec3(id, "sunDirection", atmosphere->sunDirection);
         SetUniformVec3(id, "sunColor", atmosphere->sunColor);
@@ -517,6 +526,7 @@ void SetAtmosphere(const Atmosphere *atmosphere) {
         SetUniformFloat(id, "visibility", atmosphere->visibility);
         SetUniformFloat(id, "exposure", atmosphere->exposure);
         SetUniformFloat(id, "lamps", atmosphere->lamps);
+        SetUniformFloat(id, "deep", atmosphere->depth);
     }
     SetUniformFloat(SHADER_SKY, "cloudCover", atmosphere->cloudCover);
     SetUniformFloat(SHADER_SKY, "stars", atmosphere->stars);
@@ -525,7 +535,7 @@ void SetAtmosphere(const Atmosphere *atmosphere) {
 
 void SetFrameUniforms(const FrameUniforms *frame) {
     for (int i = 0; i < SHADER_COUNT; i++) {
-        if (!sources[i].common) continue;
+        if (!sources[i].common || shaders[i].id == 0) continue;
         ShaderId id = (ShaderId)i;
         SetUniformVec3(id, "cameraPosition", frame->cameraPosition);
         SetUniformFloat(id, "time", frame->time);

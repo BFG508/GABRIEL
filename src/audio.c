@@ -359,6 +359,16 @@ void SetWeatherAudio(float rain, float wind) {
     windTarget = Saturate(wind);
 }
 
+static int CountBlades(AircraftId id) {
+    if (id == AIRCRAFT_CESSNA || id == AIRCRAFT_FOKKER) return 2;
+    return id == AIRCRAFT_EXTRA ? 3 : 4;
+}
+
+// Airliners and the B-2 have no afterburner. The last Tu-144, which is the one here, did without it.
+static bool HasBurner(AircraftId id) {
+    return id == AIRCRAFT_F16 || id == AIRCRAFT_SR71 || id == AIRCRAFT_TYPHOON || id == AIRCRAFT_TOMCAT || id == AIRCRAFT_BERKUT || id == AIRCRAFT_CONCORDE;
+}
+
 void SetFlightAudio(const Flight *flight, bool inCockpit) {
     if (flight == NULL || flight->crash != CRASH_NONE) {
         target.engine = -1;
@@ -367,7 +377,7 @@ void SetFlightAudio(const Flight *flight, bool inCockpit) {
     const AircraftSpec *spec = flight->spec;
     bool helicopter = spec->engine == ENGINE_ROTOR;
     float size = ClampF(powf(1500.0f / spec->mass, 0.10f), 0.62f, 1.15f);
-    float effort = flight->engineFailed ? 0.0f : flight->power;
+    float effort = flight->engineFailed ? 0.0f : fabsf(flight->power);
     target.speed = flight->engineFailed ? 0.12f : (helicopter ? 0.85f + 0.15f * effort : 0.18f + 0.82f * effort);
     target.pitch = size;
     target.power = effort;
@@ -377,9 +387,9 @@ void SetFlightAudio(const Flight *flight, bool inCockpit) {
     target.muffle = inCockpit ? 0.72f : 0.0f;
     target.rush = flight->onGround ? 0.0f : Saturate(1.0f - flight->heightAboveGround / 70.0f) * Saturate(flight->airspeed / 140.0f) * (inCockpit ? 0.5f : 1.0f);
     static bool burning;
-    bool burns = spec->engine == ENGINE_JET && effort > 0.92f;
+    bool burns = HasBurner(flight->id) && effort > 0.92f;
     if (burns && !burning && !flight->engineFailed) PlaySoundEffect(SOUND_BURNER);
     burning = burns || (burning && effort > 0.80f);
-    target.blades = flight->id == AIRCRAFT_CESSNA ? 2 : flight->id == AIRCRAFT_EXTRA ? 3 : 4;
-    target.engine = (int)spec->engine;
+    target.blades = CountBlades(flight->id);
+    target.engine = (int)(spec->engine == ENGINE_AIRSHIP ? ENGINE_PISTON : spec->engine);     // Four diesels, far from the ear.
 }

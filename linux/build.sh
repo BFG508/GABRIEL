@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds dist/GABRIEL.x86_64 from Windows: one file for any 64-bit Linux since
-# 2014 (glibc 2.17). Run it with "make linux". On Linux itself "make" is enough.
-# "make linux-arm" builds dist/GABRIEL.aarch64, for boards such as Raspberry Pi.
+# Builds dist/GABRIEL.x86_64 and dist/GABRIEL-Historical.x86_64 from Windows, for
+# any 64-bit Linux since 2014 (glibc 2.17). Run it with "make linux". On Linux
+# itself "make" is enough. "make linux-arm" builds the same two for aarch64, for
+# boards such as Raspberry Pi.
 # The first time it downloads the Zig compiler and the X11 headers (100 MB)
 # into third_party/linux, and checks them against the sums below.
 set -e
@@ -13,14 +14,16 @@ RAYLIB="${RAYLIB_PATH:-vendor/raylib}/src"
 [ -f "$RAYLIB/raylib.h" ] || fail "raylib 5.5 not found. Set RAYLIB_PATH."
 TOOLS=third_party/linux
 ARCH="${1:-x86_64}"
+VERSION=$(tr -d '[:space:]' < VERSION)
 OUT=build/linux-$ARCH
-mkdir -p "$TOOLS/downloads" "$OUT/raylib" "$OUT/game" dist
+mkdir -p "$TOOLS/downloads" "$OUT/raylib" "$OUT/game" "$OUT/historical" dist
 
 # --- Tools ---
 
-download() {     # address, SHA-256
+fetch() { curl -sSfL --connect-timeout 15 --retry 2 --retry-connrefused -o "$file.part" "$1" && mv "$file.part" "$file"; }
+download() {     # address, SHA-256, second address
     file="$TOOLS/downloads/$(basename "$1")"
-    [ -f "$file" ] || { curl -sSfL -o "$file.part" "$1" && mv "$file.part" "$file"; } || fail "could not download $1"
+    [ -f "$file" ] || fetch "$1" || { [ -n "$3" ] && fetch "$3"; } || fail "could not download $1"
     echo "$2  $file" | sha256sum -c >/dev/null 2>&1 || { rm -f "$file"; fail "$(basename "$1") was damaged. Run it again."; }
 }
 
@@ -36,19 +39,20 @@ if [ ! -f "$HEADERS/ready" ]; then
     mkdir -p "$HEADERS/X11" "$TOOLS/unpacked"
     while read -r name sum; do
         case $name in xorgproto*) kind=proto;; *) kind=lib;; esac
-        download "https://www.x.org/releases/individual/$kind/$name.tar.gz" "$sum"
-        tar xzf "$file" -C "$TOOLS/unpacked"
+        # The server of X.Org does not always answer. The Yocto Project keeps the same files.
+        download "https://www.x.org/releases/individual/$kind/$name.tar.xz" "$sum" "https://downloads.yoctoproject.org/mirror/sources/$name.tar.xz"
+        tar xf "$file" -C "$TOOLS/unpacked"
         cp -R "$TOOLS/unpacked/$name/include/." "$HEADERS/"
     done <<LIST
-xorgproto-2024.1 4f6b9b4faf91e5df8265b71843a91fc73dc895be6210c84117a996545df296ce
-libX11-1.8.10 b7a1a90d881bb7b94df5cf31509e6b03f15c0972d3ac25ab0441f5fbc789650f
-libXext-1.3.6 1a0ac5cd792a55d5d465ced8dbf403ed016c8e6d14380c0ea3646c4415496e3d
-libXrender-0.9.12 0fff64125819c02d1102b6236f3d7d861a07b5216d8eea336c3811d31494ecf7
-libXrandr-1.5.4 c72c94dc3373512ceb67f578952c5d10915b38cc9ebb0fd176a49857b8048e22
-libXinerama-1.1.5 2efa855cb42dc620eff3b77700d8655695e09aaa318f791f201fa60afa72b95c
-libXcursor-1.2.3 74e72da27e61cc2cfd2e267c14f500ea47775850048ee0b00362a55c9b60ee9b
-libXi-1.8.2 5542daec66febfeb6f51d57abfa915826efe2e3af57534f4105b82240ea3188d
-libXfixes-6.0.1 e69eaa321173c748ba6e2f15c7cf8da87f911d3ea1b6af4b547974aef6366bec
+xorgproto-2024.1 372225fd40815b8423547f5d890c5debc72e88b91088fbfb13158c20495ccb59
+libX11-1.8.10 2b3b3dad9347db41dca56beb7db5878f283bde1142f04d9f8e478af435dfdc53
+libXext-1.3.6 edb59fa23994e405fdc5b400afdf5820ae6160b94f35e3dc3da4457a16e89753
+libXrender-0.9.12 b832128da48b39c8d608224481743403ad1691bf4e554e4be9c174df171d1b97
+libXrandr-1.5.4 1ad5b065375f4a85915aa60611cc6407c060492a214d7f9daf214be752c3b4d3
+libXinerama-1.1.5 5094d1f0fcc1828cb1696d0d39d9e866ae32520c54d01f618f1a3c1e30c2085c
+libXcursor-1.2.3 fde9402dd4cfe79da71e2d96bb980afc5e6ff4f8a7d74c159e1966afb2b2c2c0
+libXi-1.8.2 d0e0555e53d6e2114eabfa44226ba162d2708501a25e18d99cfb35c094c6c104
+libXfixes-6.0.1 b695f93cd2499421ab02d22744458e650ccc88c1d4c8130d60200213abc02d58
 LIST
     # The two headers that their own installers would write.
     printf '#define XTHREADS 1\n#define XUSE_MTSAFE_API 1\n' > "$HEADERS/X11/XlibConf.h"
@@ -69,23 +73,31 @@ HEADER=$(ls -t include/*.h levels/*.h | head -n 1)
 count=0
 background() { "$@" & count=$((count + 1)); [ $((count % 8)) -ne 0 ] || wait; }
 compile_raylib() { $COMPILE -std=gnu99 -fno-sanitize=undefined -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -D_GLFW_X11 -isystem "$HEADERS" -I"$RAYLIB" -I"$RAYLIB/external/glfw/include" -c "$RAYLIB/$1.c" -o "$OUT/raylib/$1.o" || rm -f "$OUT/raylib/$1.o"; }
-compile_game() { $COMPILE -std=c99 $WARNINGS -DPLATFORM_DESKTOP -Iinclude -isystem "$RAYLIB" -c "$1" -o "$2" || rm -f "$2"; }
+compile_game() { $COMPILE -std=c99 $WARNINGS -DGAME_VERSION="$VERSION" -DPLATFORM_DESKTOP -Iinclude -isystem "$RAYLIB" $3 -c "$1" -o "$2" || rm -f "$2"; }
+# Only what changed is compiled again. A new header compiles everything.
+is_ready() { [ "$2" -nt "$1" ] && [ "$2" -nt "$HEADER" ] && [ "$2" -nt VERSION ] && [ "$2" -nt linux/build.sh ]; }
 
-objects=""
+objects="" historical=""       # What the two editions share, and then what each one has.
+plain=""
 for name in rcore rshapes rtextures rtext rmodels raudio utils rglfw; do
     object="$OUT/raylib/$name.o"
     objects="$objects $object"
     [ "$object" -nt linux/build.sh ] || background compile_raylib $name
 done
 for source in src/*.c; do
-    object="$OUT/game/$(basename "$source" .c).o"
-    objects="$objects $object"
-    # Only what changed is compiled again. A new header compiles everything.
-    [ "$object" -nt "$source" ] && [ "$object" -nt "$HEADER" ] && [ "$object" -nt linux/build.sh ] && continue
-    background compile_game "$source" "$object"
+    name=$(basename "$source" .c).o
+    is_ready "$source" "$OUT/game/$name" || background compile_game "$source" "$OUT/game/$name" ""
+    if grep -q GABRIEL_HISTORICAL "$source"; then
+        plain="$plain $OUT/game/$name"
+        historical="$historical $OUT/historical/$name"
+        is_ready "$source" "$OUT/historical/$name" || background compile_game "$source" "$OUT/historical/$name" -DGABRIEL_HISTORICAL
+    else
+        objects="$objects $OUT/game/$name"
+    fi
 done
 wait
-for object in $objects; do [ -f "$object" ] || fail "$object was not built."; done
+for object in $objects $plain $historical; do [ -f "$object" ] || fail "$object was not built."; done
 # X11, OpenGL and the sound system are looked for when the game starts.
-$COMPILE -s $objects -lm -lpthread -ldl -lrt -o "dist/GABRIEL.$ARCH"
-echo "Ready: dist/GABRIEL.$ARCH"
+$COMPILE -s $objects $plain -lm -lpthread -ldl -lrt -o "dist/GABRIEL.$ARCH"
+$COMPILE -s $objects $historical -lm -lpthread -ldl -lrt -o "dist/GABRIEL-Historical.$ARCH"
+echo "Ready: dist/GABRIEL.$ARCH and dist/GABRIEL-Historical.$ARCH"

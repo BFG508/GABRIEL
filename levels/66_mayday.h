@@ -1,0 +1,16 @@
+{
+    .key = "mayday", .name = "Mayday", .kind = KIND_RESCUE, .difficulty = 5,
+    .briefing = "A Ship Has Gone Down in the Storm. Lift the Crew From the Rafts and Take Them to the Carrier.",
+    .map = MAP_ISLANDS, .timeOfDay = TIME_STORM,
+    .weather = { .wind = { 8.0f, 0.0f, 4.0f }, .gusts = 5.0f, .turbulence = 0.4f },
+    .startX = 105.0f, .startZ = 260.0f,
+    .allowed = ALLOW_HELICOPTERS, .recommended = AIRCRAFT_H145,
+    .load = "Raft",
+    .medals = { 255.0f, 330.0f, 475.0f },
+    .objects = {
+        { .type = OBJECT_RAFT, .x = 700.0f, .z = 6300.0f }, { .type = OBJECT_RAFT, .x = -300.0f, .z = 7000.0f },
+        { .type = OBJECT_RAFT, .x = 500.0f, .z = 7900.0f },
+        { .type = OBJECT_CARRIER, .x = -900.0f, .z = 8800.0f, .yaw = -60.0f, .motion = MOTION_STRAIGHT, .speed = 5.0f },
+    },
+    .tasks = { HOVER(700.0f, 6300.0f), HOVER(-300.0f, 7000.0f), HOVER(500.0f, 7900.0f), LAND(-900.0f, 8800.0f) },
+},

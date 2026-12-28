@@ -47,12 +47,14 @@ static World world;
 static Flight flight, previousFlight;
 static Vector3 previousObjects[MAX_WORLD_OBJECTS];
 static float previousHeadings[MAX_WORLD_OBJECTS];
+static int previousCount;
 static Mission mission;
 static FollowCamera follow;
 static TouchState touch;
 static float stepTime, appTime, screenTime, showroomAngle, warningTimer;
 static bool wreckHidden;
 static PressLatch presses;
+static bool leftApp;                        // The player went to another app or window. Only a flight pauses for it.
 static bool watching;                       // The autopilot flies, and the player looks at its hands.
 static Demo demo;
 static InputDevice demoDevice;
@@ -60,6 +62,7 @@ static InputDevice demoDevice;
 static int selectedLevel;
 static AircraftId selectedAircraft;
 static int recordRank = -1, recordsLevel;
+static Screen recordsReturn;                // The title, or the missions.
 static FlightModel recordsModel;
 static float bestBefore;
 static char nameText[NAME_LENGTH + 1];
@@ -71,6 +74,7 @@ static int fastestRate;                    // Images per second of the screen, a
 // --- Helpers ---------------------------------------------------------------
 
 static int GetDepth(Screen which) {
+    if (which == SCREEN_RECORDS) return recordsReturn == SCREEN_LEVELS ? 2 : 1;
     return which == SCREEN_TITLE ? 0 : which == SCREEN_CHOICE ? 2 : which >= SCREEN_FLIGHT ? 3 : 1;
 }
 
@@ -79,10 +83,13 @@ static void ShowScreen(Screen next) {
     entrance = panel ? (Vector2){ 0.0f, 22.0f } : (Vector2){ GetDepth(next) >= GetDepth(screen) ? 30.0f : -30.0f, 0.0f };
     if (screen == SCREEN_HANGAR && next != SCREEN_HANGAR) CloseHangar();
     if (next == SCREEN_HANGAR) OpenHangar(selectedAircraft);
+    if (next == SCREEN_HANGAR || next == SCREEN_CHOICE) SetRenderResolution(1.0f);      // A flight may have left it lower.
     screen = next;
     screenTime = 0.0f;
     listScroll = next == SCREEN_LEVELS ? -1.0f : 0.0f;     // The mission screen finds its own row.
     if (next == SCREEN_LEVELS || next == SCREEN_TITLE || next == SCREEN_CHOICE || next == SCREEN_HANGAR) PlayMusic(MUSIC_MENU);
+    if (next == SCREEN_NAME) PlayMusic(MUSIC_FINISH);
+    if (next == SCREEN_RESULT) PlayMusic(mission.state == MISSION_WON ? MUSIC_SCORE : MUSIC_LOST);
 }
 
 static void AskFor(Change what) { change = what; }
@@ -90,6 +97,20 @@ static void AskFor(Change what) { change = what; }
 static void OpenScreen(Screen next) {
     nextScreen = next;
     AskFor(CHANGE_SCREEN);
+}
+
+// The times of the selected mission, which nobody needs to fly first.
+static void OpenRecords(Screen from) {
+    recordsReturn = from;
+    recordsLevel = selectedLevel;
+    recordsModel = GetFlightModel(&profile.settings);
+    OpenScreen(SCREEN_RECORDS);
+}
+
+// Back to where they were opened, and in the missions to the last one on show.
+static void CloseRecords(void) {
+    if (recordsReturn == SCREEN_LEVELS) selectedLevel = recordsLevel;
+    OpenScreen(recordsReturn);
 }
 
 // The parts of a screen arrive one after another. They answer to the player
@@ -164,6 +185,30 @@ static void DrawKindIcon(LevelKind kind, Vector2 c, float r, Color color) {
             DrawOutline((Rectangle){ c.x - r * 0.8f, c.y - r * 0.7f, r * 1.6f, r * 1.5f }, 2.0f, r * 0.2f, color);
             DrawStroke((Vector2){ c.x, c.y - r * 0.7f }, (Vector2){ c.x, c.y }, r * 0.24f, color);
             break;
+        case KIND_SPEED:
+            for (int i = 0; i < 2; i++) {
+                float x = c.x - r * 0.7f + r * 0.8f * (float)i;
+                DrawStroke((Vector2){ x, c.y - r * 0.75f }, (Vector2){ x + r * 0.7f, c.y }, r * 0.24f, color);
+                DrawStroke((Vector2){ x + r * 0.7f, c.y }, (Vector2){ x, c.y + r * 0.75f }, r * 0.24f, color);
+            }
+            break;
+        case KIND_ALTITUDE:
+            DrawStroke((Vector2){ c.x, c.y + r * 0.95f }, (Vector2){ c.x, c.y - r * 0.8f }, r * 0.24f, color);
+            DrawStroke((Vector2){ c.x, c.y - r * 0.85f }, (Vector2){ c.x - r * 0.65f, c.y - r * 0.15f }, r * 0.24f, color);
+            DrawStroke((Vector2){ c.x, c.y - r * 0.85f }, (Vector2){ c.x + r * 0.65f, c.y - r * 0.15f }, r * 0.24f, color);
+            break;
+        case KIND_TAKEOFF:
+            DrawStroke((Vector2){ c.x - r, c.y + r * 0.8f }, (Vector2){ c.x + r, c.y + r * 0.8f }, r * 0.22f, color);
+            DrawStroke((Vector2){ c.x - r * 0.8f, c.y + r * 0.3f }, (Vector2){ c.x + r * 0.75f, c.y - r * 0.7f }, r * 0.24f, color);
+            DrawStroke((Vector2){ c.x + r * 0.8f, c.y - r * 0.72f }, (Vector2){ c.x + r * 0.1f, c.y - r * 0.8f }, r * 0.22f, color);
+            DrawStroke((Vector2){ c.x + r * 0.8f, c.y - r * 0.72f }, (Vector2){ c.x + r * 0.45f, c.y - r * 0.1f }, r * 0.22f, color);
+            break;
+        case KIND_FORMATION:
+            for (int i = 0; i < 3; i++) {
+                Vector2 p = { c.x + (i == 0 ? 0.0f : i == 1 ? -r * 0.6f : r * 0.6f), c.y + (i == 0 ? -r * 0.5f : r * 0.45f) };
+                FillTriangle2((Vector2){ p.x, p.y - r * 0.45f }, (Vector2){ p.x - r * 0.4f, p.y + r * 0.4f }, (Vector2){ p.x + r * 0.4f, p.y + r * 0.4f }, color);
+            }
+            break;
         case KIND_FINAL: default: DrawStar(c, r * 1.1f, color); break;
     }
 }
@@ -193,6 +238,7 @@ static void RememberState(void) {
         previousObjects[i] = world.objects[i].position;
         previousHeadings[i] = world.objects[i].heading;
     }
+    previousCount = world.objectCount;
 }
 
 static void BeginFlight(void) {
@@ -319,6 +365,9 @@ static void DrawMeaning(float x, float y, float size) {
     }
 }
 
+#define QUOTE(text) #text
+#define TEXT_OF(text) QUOTE(text)
+
 static void DrawTitle(float dt) {
     DrawMenuBackdrop(dt);
     Vector2 size = GetCanvasSize();
@@ -331,7 +380,7 @@ static void DrawTitle(float dt) {
     Enter(1);
     DrawMeaning(x, y + 90.0f, 17.0f);
     Enter(2);
-    DrawProgressRoute(x, y + 136.0f, 340.0f, &profile);
+    DrawProgressRoute(x, y + 136.0f, 444.0f, &profile);
     int won = CountMissionsWon(&profile), count = GetLevelCount();
     DrawLabel(won == 0 ? TextFormat("%d Missions to Fly", count) : won == count ? TextFormat("All %d Missions Flown", count) : TextFormat("%d of %d Missions Flown", won, count), x, y + 152.0f, 17.0f, COLOR_IVORY, WEIGHT_REGULAR, ALIGN_LEFT);
     float row = y + 188.0f;
@@ -340,13 +389,19 @@ static void DrawTitle(float dt) {
     Enter(6);
     if (Button((Rectangle){ x, row + gap, width, height }, "Hangar", BUTTON_NORMAL, true)) OpenScreen(SCREEN_HANGAR);
     Enter(8);
-    if (Button((Rectangle){ x, row + gap * 2.0f, width, height }, "Best Times", BUTTON_NORMAL, true)) { recordsLevel = selectedLevel; recordsModel = GetFlightModel(&profile.settings); OpenScreen(SCREEN_RECORDS); }
+    if (Button((Rectangle){ x, row + gap * 2.0f, width, height }, "Best Times", BUTTON_NORMAL, true)) OpenRecords(SCREEN_TITLE);
     Enter(10);
     float half = (width - 8.0f) * 0.5f;
     if (Button((Rectangle){ x, row + gap * 3.0f, half, height }, "Settings", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_TITLE; OpenScreen(SCREEN_SETTINGS); }
     if (Button((Rectangle){ x + half + 8.0f, row + gap * 3.0f, half, height }, "How to Fly", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_TITLE; OpenScreen(SCREEN_HELP); }
     Enter(12);
     if (Button((Rectangle){ x, row + gap * 4.0f, width, height }, "Quit", BUTTON_QUIET, true)) closing = true;
+#if defined(GABRIEL_HISTORICAL)
+    static const char *const version = "Historical Edition, Version " TEXT_OF(GAME_VERSION);
+#else
+    static const char *const version = "Version " TEXT_OF(GAME_VERSION);
+#endif
+    DrawLabel(version, area.x + area.width - 24.0f, area.y + area.height - 34.0f, 14.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_RIGHT);
     EndEnter();
 }
 
@@ -372,69 +427,166 @@ static void DrawLevelDetails(Rectangle panel, int index) {
     DrawLabel(TextFormat("%s, %s", GetMapName(level->map), GetTimeName(level->timeOfDay)), x, y + 34.0f, 16.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_LEFT);
     DrawLabel(TextFormat("%s, Difficulty %d of 5", FormatDistance(GetRouteLength(index), profile.settings.units), level->difficulty), x + width, y + 34.0f, 16.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_RIGHT);
     y += 62.0f + DrawParagraph(level->briefing, x, y + 62.0f, width, 17.0f, COLOR_IVORY, ALIGN_LEFT) + 10.0f;
-    float best = GetBestOfBoth(&profile, index), column = width / (best > 0.0f ? 4.0f : 3.0f);
+    // With a time of the player, the rest of the line is shared out between the medals.
+    float best = GetBestOfBoth(&profile, index), column = width / 3.0f, letters = width < 400.0f ? 13.5f : 15.0f, medal = letters * 0.6f;
+    if (best > 0.0f) column = medal * 2.6f + MeasureLabel(FormatTime(level->medals[2]), letters, WEIGHT_REGULAR);
+    if (best > 0.0f) column += fminf(36.0f, (width - column * 3.0f - MeasureLabel(TextFormat("You %s", FormatTime(best)), letters, WEIGHT_BOLD)) / 3.0f);
     for (int i = 0; i < 3; i++) {
         float at = x + column * (float)i;
-        DrawMedal((Vector2){ at + 9.0f, y + 9.0f }, 9.0f, i);
-        DrawLabel(FormatTime(level->medals[i]), at + 24.0f, y + 1.0f, 15.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_LEFT);
+        DrawMedal((Vector2){ at + medal, y + 9.0f }, medal, i);
+        DrawLabel(FormatTime(level->medals[i]), at + medal * 2.6f, y + 1.0f, letters, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_LEFT);
     }
-    if (best > 0.0f) DrawLabel(TextFormat("You %s", FormatTime(best)), x + width, y + 1.0f, 15.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_RIGHT);
+    if (best > 0.0f) DrawLabel(TextFormat("You %s", FormatTime(best)), x + width, y + 1.0f, letters, COLOR_IVORY, WEIGHT_BOLD, ALIGN_RIGHT);
+    if (y + 60.0f > panel.y + panel.height - 74.0f) return;
+    int suited = 0;
+    for (int i = 0; i < AIRCRAFT_COUNT; i++) if (IsAircraftAllowed(index, (AircraftId)i)) suited++;
+    DrawHairline(x, y + 29.0f, width);
+    DrawLabel(GetAircraft(level->recommended)->name, x, y + 39.0f, 16.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_LEFT);
+    DrawLabel(suited == 1 ? "The Only One for It" : TextFormat("Recommended, of %d", suited), x + width, y + 39.0f, 16.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_RIGHT);
 }
 
-static void DrawLevels(float dt) {
+static int CountLevelPages(void) { return (GetLevelCount() + LEVELS_PER_PAGE - 1) / LEVELS_PER_PAGE; }
+
+static void TurnPage(int page) {
+    int now = selectedLevel / LEVELS_PER_PAGE;
+    if (page < 0 || page >= CountLevelPages() || page == now) return;
+    selectedLevel = (int)fminf((float)(selectedLevel + (page - now) * LEVELS_PER_PAGE), (float)(GetLevelCount() - 1));
+    PlaySoundEffect(SOUND_MOVE);
+}
+
+// One tab for each page, with a line that shows how much of it is flown.
+static void DrawPageTabs(Rectangle area) {
+    int pages = CountLevelPages();
+    float width = 92.0f, gap = 6.0f, x = area.x + area.width - 20.0f - (float)pages * (width + gap) + gap, y = area.y + 12.0f;
+    InputDevice device = GetInputDevice();
+    bool hints = device == DEVICE_GAMEPAD || (device != DEVICE_TOUCH && !IsPhone());
+    if (hints && pages > 1) {
+        x -= 34.0f;
+        DrawKeyHint(x - 36.0f, y + 11.0f, device == DEVICE_GAMEPAD ? "LB" : "Q", "", NULL);
+        DrawKeyHint(x + (float)pages * (width + gap) + 2.0f, y + 11.0f, device == DEVICE_GAMEPAD ? "RB" : "E", "", NULL);
+    }
+    for (int i = 0; i < pages; i++) {
+        Rectangle r = { x + (float)i * (width + gap), y, width, 44.0f };
+        WidgetState state = TouchArea(r, true, false);
+        if (state.clicked) TurnPage(i);
+        bool open = selectedLevel / LEVELS_PER_PAGE == i;
+        int first = i * LEVELS_PER_PAGE, last = (int)fminf((float)(first + LEVELS_PER_PAGE), (float)GetLevelCount()), won = 0;
+        for (int k = first; k < last; k++) if (GetBestOfBoth(&profile, k) > 0.0f) won++;
+        float lit = open ? 1.0f : state.glow * 0.35f;
+        r = GetPressedArea(r, state.press);
+        FillRound(r, 10.0f, MixColor(WithAlpha(COLOR_RAISED, 0.9f), COLOR_IVORY, lit));
+        DrawLabel(TextFormat("%d to %d", first + 1, last), r.x + r.width * 0.5f, r.y + 10.0f, 17.0f, open ? COLOR_INK : COLOR_IVORY, WEIGHT_BOLD, ALIGN_CENTER);
+        FillRound((Rectangle){ r.x + 14.0f, r.y + 33.0f, r.width - 28.0f, 3.0f }, 1.5f, WithAlpha(open ? COLOR_INK : COLOR_IVORY, 0.25f));
+        if (won > 0) FillRound((Rectangle){ r.x + 14.0f, r.y + 33.0f, (r.width - 28.0f) * (float)won / (float)(last - first), 3.0f }, 1.5f, open ? COLOR_INK : COLOR_ACCENT);
+    }
+}
+
+static void DrawLevelTile(Rectangle r, int index, float glow, float press) {
+    const LevelDef *level = GetLevel(index);
+    FillRound(GetPressedArea(r, press), 8.0f, MixColor(WithAlpha(COLOR_PANEL, 0.88f), COLOR_IVORY, glow));
+    if (index == selectedLevel) DrawOutline(r, 8.0f, 2.0f, COLOR_IVORY);
+    Color text = MixColor(COLOR_IVORY, COLOR_INK, glow);
+    const char *number = TextFormat("%d", index + 1);
+    DrawLabel(number, r.x + 10.0f, r.y + 8.0f, 20.0f, text, WEIGHT_BOLD, ALIGN_LEFT);
+    float best = GetBestOfBoth(&profile, index);
+    if (best > 0.0f) DrawMedal((Vector2){ r.x + 22.0f + MeasureLabel(number, 20.0f, WEIGHT_BOLD), r.y + 18.0f }, 8.0f, GetMedal(level, best));
+    DrawKindIcon(level->kind, (Vector2){ r.x + r.width - 18.0f, r.y + 18.0f }, 8.0f, MixColor(COLOR_MUTED, COLOR_INK, glow));
+    // A long name on a small tile gets smaller letters instead of reaching the number.
+    float size = 15.0f, lines = DrawParagraph(level->name, r.x + 10.0f, 0.0f, r.width - 16.0f, size, BLANK, ALIGN_LEFT);
+    while (lines > r.height - 35.0f && size > 9.0f) {
+        size -= 1.0f;
+        lines = DrawParagraph(level->name, r.x + 10.0f, 0.0f, r.width - 16.0f, size, BLANK, ALIGN_LEFT);
+    }
+    DrawParagraph(level->name, r.x + 10.0f, r.y + r.height - 6.0f - lines, r.width - 16.0f, size, text, ALIGN_LEFT);
+}
+
+// The same list to fly a mission and to watch the autopilot.
+static void OpenChoice(bool watch) {
+    watching = watch;
+    if (!IsAircraftAllowed(selectedLevel, selectedAircraft)) selectedAircraft = GetLevel(selectedLevel)->recommended;
+    OpenScreen(SCREEN_CHOICE);
+}
+
+// The page in use, and the ones beside it while they slide. Returns the mission to describe.
+static int DrawLevelPages(Rectangle grid, const MenuInput *input, float dt) {
+    enum { COLUMNS = 5, ROWS = LEVELS_PER_PAGE / COLUMNS };
+    static float places[ROWS];      // The page that each row shows. In between, it is on its way.
+    static float dragFrom, wheelRest;
+    static bool dragged;
+    const float gap = 8.0f, w = (grid.width - gap * 4.0f) / (float)COLUMNS, h = (grid.height - gap * 4.0f) / (float)ROWS, stride = grid.width + 20.0f;
+    // Pages follow a finger, and a short pull is enough to turn one.
+    if (input->pressed) { dragged = CheckCollisionPointRec(input->pointer, grid); dragFrom = input->pointer.x; }
+    float pull = dragged && (input->down || input->released) ? input->pointer.x - dragFrom : 0.0f;
+    if (fabsf(pull) < 14.0f) pull = 0.0f;
+    if (dragged && input->released && fabsf(pull) > grid.width * 0.14f) TurnPage(selectedLevel / LEVELS_PER_PAGE + (pull < 0.0f ? 1 : -1));
+    if (input->released) { dragged = false; pull = 0.0f; }
+    if (input->page != 0) TurnPage(selectedLevel / LEVELS_PER_PAGE + input->page);
+    wheelRest -= dt;
+    if (input->wheel != 0.0f && wheelRest <= 0.0f && CheckCollisionPointRec(input->pointer, grid)) {
+        TurnPage(selectedLevel / LEVELS_PER_PAGE + (input->wheel < 0.0f ? 1 : -1));
+        wheelRest = 0.35f;
+    }
+    int page = selectedLevel / LEVELS_PER_PAGE, shown = selectedLevel, count = GetLevelCount(), pages = CountLevelPages();
+    for (int row = 0; row < ROWS; row++) {
+        // The top row leads and the others come after it, like a flock.
+        if (screenTime <= dt || profile.settings.reduceMotion) places[row] = (float)page;
+        else if (pull != 0.0f) places[row] = Damp(places[row], ClampF((float)page - pull / stride, -0.12f, (float)pages - 0.88f), 40.0f, dt);
+        else places[row] = Damp(places[row], (float)page, 15.0f - 1.7f * (float)row, dt);
+    }
+    // A finger that slides over a tile does not choose it, so only a tap changes what the panel says.
+    bool finger = GetInputDevice() == DEVICE_TOUCH;
+    BeginClip((Rectangle){ grid.x - 4.0f, grid.y - 4.0f, grid.width + 8.0f, grid.height + 8.0f });
+    for (int slot = 0; slot < LEVELS_PER_PAGE; slot++) {
+        int row = slot / COLUMNS, index = page * LEVELS_PER_PAGE + slot;
+        Rectangle rest = { grid.x + (float)(slot % COLUMNS) * (w + gap), grid.y + (float)row * (h + gap), w, h };
+        WidgetState state = TouchArea(rest, index < count, false);
+        if (index < count) {
+            if (state.reached && screenTime > 0.1f) selectedLevel = index;
+            if (state.focused && !finger) shown = index;
+            if (state.clicked && fabsf(places[row] - (float)page) < 0.5f) {
+                PlaySoundEffect(SOUND_CONFIRM);
+                // The first tap or click selects, for the buttons beside the grid, and the second one opens.
+                if (selectedLevel != index) selectedLevel = index;
+                else {
+                    OpenChoice(false);
+                }
+            }
+        }
+        Enter(1 + slot % COLUMNS + row);
+        for (int p = (int)floorf(places[row]); p <= (int)floorf(places[row]) + 1; p++) {
+            float x = rest.x + ((float)p - places[row]) * stride;
+            int each = p * LEVELS_PER_PAGE + slot;
+            if (p < 0 || each >= count || x > grid.x + grid.width || x + w < grid.x) continue;
+            float glow = finger ? (each == selectedLevel ? 1.0f : 0.0f) : p == page ? state.glow : 0.0f;
+            DrawLevelTile((Rectangle){ x, rest.y, w, h }, each, glow, p == page ? state.press : 0.0f);
+        }
+    }
+    EndEnter();
+    EndClip();
+    return shown;
+}
+
+static void DrawLevels(float dt, const MenuInput *input) {
     DrawMenuBackdrop(dt);
     DrawMenuShade(0.80f);
     Rectangle area = GetCanvasArea();
     if (Header("Missions", area)) OpenScreen(SCREEN_TITLE);
+    DrawPageTabs(area);
     // A tall window does not stretch the grid, and a very wide one keeps room below the chart.
-    float top = area.y + 72.0f, height = fminf(area.height - 92.0f, 680.0f), gap = 8.0f;
+    float top = area.y + 72.0f, height = fminf(area.height - 92.0f, 680.0f);
     float details = fminf((area.width - 60.0f) * 0.44f, fmaxf((height - 236.0f) * CHART_ASPECT + 16.0f, 400.0f)), gridWidth = area.width - 60.0f - details;
-    float w = (gridWidth - gap * 4.0f) / 5.0f, h = (height - gap * 4.0f) / 5.0f;
-    int shown = selectedLevel, count = GetLevelCount(), rows = (count + 4) / 5;
-    // Five rows fill the screen. With more missions the grid scrolls.
-    Rectangle grid = { area.x + 20.0f, top, gridWidth + 10.0f, height };
-    if (listScroll < 0.0f) listScroll = fmaxf((float)(selectedLevel / 5 - 2), 0.0f) * (h + gap);
-    float scrolled = top + BeginScroll(grid, (float)rows * (h + gap) - gap, &listScroll);
-    for (int i = 0; i < count; i++) {
-        const LevelDef *level = GetLevel(i);
-        Rectangle r = { area.x + 20.0f + (float)(i % 5) * (w + gap), scrolled + (float)(i / 5) * (h + gap), w, h };
-        WidgetState state = TouchArea(r, true, false);
-        if (state.reached && screenTime > 0.1f) selectedLevel = i;
-        if (state.focused) shown = i;
-        Enter(1 + i % 5 + (int)(r.y - top) / (int)(h + gap));
-        FillRound(GetPressedArea(r, state.press), 8.0f, MixColor(WithAlpha(COLOR_PANEL, 0.88f), COLOR_IVORY, state.glow));
-        if (i == selectedLevel) DrawOutline(r, 8.0f, 2.0f, COLOR_IVORY);
-        Color text = MixColor(COLOR_IVORY, COLOR_INK, state.glow);
-        DrawLabel(TextFormat("%d", i + 1), r.x + 10.0f, r.y + 8.0f, 20.0f, text, WEIGHT_BOLD, ALIGN_LEFT);
-        DrawKindIcon(level->kind, (Vector2){ r.x + r.width - 18.0f, r.y + 18.0f }, 8.0f, MixColor(COLOR_MUTED, COLOR_INK, state.glow));
-        float best = GetBestOfBoth(&profile, i);
-        if (best > 0.0f) DrawMedal((Vector2){ r.x + 22.0f + MeasureLabel(TextFormat("%d", i + 1), 20.0f, WEIGHT_BOLD), r.y + 18.0f }, 8.0f, GetMedal(level, best));
-        float lines = DrawParagraph(level->name, r.x + 10.0f, 0.0f, r.width - 16.0f, 15.0f, BLANK, ALIGN_LEFT);
-        DrawParagraph(level->name, r.x + 10.0f, r.y + r.height - 6.0f - lines, r.width - 16.0f, 15.0f, text, ALIGN_LEFT);
-        if (state.clicked) {
-            PlaySoundEffect(SOUND_CONFIRM);
-            // The first tap or click selects, for the buttons beside the grid, and the second one opens.
-            if (selectedLevel != i) { selectedLevel = i; continue; }
-            if (!IsAircraftAllowed(i, selectedAircraft)) selectedAircraft = level->recommended;
-            OpenScreen(SCREEN_CHOICE);
-        }
-    }
-    EndEnter();
-    EndScroll();
+    int shown = DrawLevelPages((Rectangle){ area.x + 20.0f, top, gridWidth, height }, input, dt);
     float left = area.x + 20.0f + gridWidth + 20.0f;
     Rectangle panel = { left, top, details, height };
     Enter(6);
     DrawLevelDetails(panel, shown);
-    float half = (panel.width - 42.0f) * 0.5f, low = panel.y + panel.height - 68.0f;
-    if (Button((Rectangle){ panel.x + 16.0f, low, half, 52.0f }, "Watch the Autopilot", BUTTON_NORMAL, true)) {
-        watching = true;
+    float room = panel.width - 32.0f - 16.0f, times = room * 0.30f, pilot = room * 0.27f, x = panel.x + 16.0f, low = panel.y + panel.height - 68.0f;
+    if (Button((Rectangle){ x, low, times, 52.0f }, "Best Times", BUTTON_NORMAL, true)) OpenRecords(SCREEN_LEVELS);
+    if (Button((Rectangle){ x + times + 8.0f, low, pilot, 52.0f }, "Autopilot", BUTTON_NORMAL, true)) {
         selectedAircraft = GetLevel(selectedLevel)->recommended;
-        AskFor(CHANGE_LOAD);
+        OpenChoice(true);
     }
-    if (Button((Rectangle){ panel.x + 26.0f + half, low, half, 52.0f }, "Choose Aircraft", BUTTON_PRIMARY, true)) {
-        if (!IsAircraftAllowed(selectedLevel, selectedAircraft)) selectedAircraft = GetLevel(selectedLevel)->recommended;
-        OpenScreen(SCREEN_CHOICE);
-    }
+    if (Button((Rectangle){ x + times + pilot + 16.0f, low, room - times - pilot, 52.0f }, "Choose Aircraft", BUTTON_PRIMARY, true)) OpenChoice(false);
     EndEnter();
 }
 
@@ -466,27 +618,28 @@ static void DrawChoice(float dt) {
     }
     float middle = (area.x + 262.0f + (size.x - area.x - 262.0f) * 0.5f) / size.x;
     RenderShowroom(staged, showroomAngle + stageShift * 0.5f, appTime, (Vector2){ middle + stageShift * 0.62f, 0.45f }, 1.15f);
-    if (Header("Choose Aircraft", area)) OpenScreen(SCREEN_LEVELS);
+    if (Header(watching ? "Watch the Autopilot" : "Choose Aircraft", area)) OpenScreen(SCREEN_LEVELS);
     const LevelDef *level = GetLevel(selectedLevel);
+    FlightModel model = GetFlightModel(&profile.settings);
     DrawLabel(TextFormat("For Mission %d, %s", selectedLevel + 1, level->name), area.x + area.width - 24.0f, area.y + 26.0f, 18.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_RIGHT);
 
     // The whole list fits with a mouse. With a finger the rows are taller and it scrolls.
     Rectangle list = { area.x + 20.0f, area.y + 72.0f, 236.0f, area.height - 92.0f };
     float step = Clamp(list.height / (float)AIRCRAFT_COUNT, GetRowHeight(), 76.0f);
-    list.height = fminf(list.height, step * (float)AIRCRAFT_COUNT);
+    list.height = fminf(list.height, GetAircraftListHeight(step));
     Enter(1);
     DrawPanel(list, 0.86f);
-    float top = list.y + BeginScroll(list, step * (float)AIRCRAFT_COUNT, &listScroll);
+    float top = list.y + BeginScroll(list, GetAircraftListHeight(step), &listScroll);
     for (int i = 0; i < AIRCRAFT_COUNT; i++) {
         AircraftId id = (AircraftId)i;
         const AircraftSpec *spec = GetAircraft(id);
         bool allowed = IsAircraftAllowed(selectedLevel, id), chosen = id == selectedAircraft;
-        Rectangle r = { list.x, top + step * (float)i, list.width, step };
+        Rectangle r = PlaceAircraftRow(list, top, step, i);
         WidgetState state = TouchArea(r, true, false);
         if ((state.clicked || (state.focused && GetInputDevice() != DEVICE_TOUCH && screenTime > 0.1f)) && !chosen) selectedAircraft = id;
         if (state.clicked) {
             PlaySoundEffect(allowed ? SOUND_CONFIRM : SOUND_CLIP);
-            if (chosen && allowed && GetInputDevice() != DEVICE_TOUCH) { watching = false; AskFor(CHANGE_LOAD); }
+            if (chosen && allowed && GetInputDevice() != DEVICE_TOUCH) AskFor(CHANGE_LOAD);
         }
         float lit = chosen ? 1.0f : state.glow * 0.35f;
         if (lit > 0.02f) FillRound((Rectangle){ r.x + 4.0f, r.y + 2.0f, r.width - 8.0f, r.height - 4.0f }, 12.0f, WithAlpha(COLOR_IVORY, lit));
@@ -494,6 +647,12 @@ static void DrawChoice(float dt) {
         DrawLabel(spec->name, r.x + 16.0f, r.y + r.height * 0.5f - 18.0f, 18.0f, text, WEIGHT_BOLD, ALIGN_LEFT);
         const char *note = !allowed ? "Not Suited to This Mission" : id == level->recommended ? "Recommended" : spec->role;
         DrawLabel(note, r.x + 16.0f, r.y + r.height * 0.5f + 2.0f, 13.0f, WithAlpha(text, 0.78f), id == level->recommended ? WEIGHT_BOLD : WEIGHT_REGULAR, ALIGN_LEFT);
+        // The medal and the best time of this aircraft in the mission.
+        float best = GetAircraftTime(&profile, selectedLevel, model, id);
+        if (best > 0.0f && allowed) {
+            DrawMedal((Vector2){ r.x + r.width - 24.0f, r.y + r.height * 0.5f - 9.0f }, 8.0f, GetMedal(level, best));
+            DrawLabel(FormatTime(best), r.x + r.width - 16.0f, r.y + r.height * 0.5f + 2.0f, 13.0f, text, WEIGHT_BOLD, ALIGN_RIGHT);
+        }
     }
     EndScroll();
 
@@ -506,13 +665,24 @@ static void DrawChoice(float dt) {
     DrawLabel(spec->name, x, panel.y + 16.0f, 28.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_LEFT);
     DrawParagraph(spec->summary, x, panel.y + 52.0f, half, 15.0f, COLOR_MUTED, ALIGN_LEFT);
     DrawLabel(TextFormat("Top Speed %d %s", (int)roundf(ConvertSpeed(spec->maxSpeed, profile.settings.units)), profile.settings.units == UNITS_AVIATION ? "kt" : "km/h"), x, panel.y + 112.0f, 15.0f, COLOR_IVORY, WEIGHT_REGULAR, ALIGN_LEFT);
+    float best = GetAircraftTime(&profile, selectedLevel, model, selectedAircraft);
+    if (best > 0.0f) {
+        const char *yours = TextFormat(half < 360.0f ? "%s" : "Your Best %s", FormatTime(best));
+        DrawLabel(yours, x + half, panel.y + 112.0f, 15.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_RIGHT);
+        DrawMedal((Vector2){ x + half - MeasureLabel(yours, 15.0f, WEIGHT_BOLD) - 16.0f, panel.y + 120.0f }, 9.0f, GetMedal(level, best));
+    }
     float right = panel.x + panel.width * 0.5f + 6.0f, wide = panel.width * 0.5f - 28.0f;
     DrawRating(right, panel.y + 16.0f, wide, "Speed", ratings.x);
     DrawRating(right, panel.y + 38.0f, wide, "Agility", ratings.y);
     DrawRating(right, panel.y + 60.0f, wide, "Stability", ratings.z);
-    float buttonWidth = (wide - 10.0f) * 0.5f;
-    if (Button((Rectangle){ right, panel.y + 88.0f, buttonWidth, 44.0f }, profile.settings.realistic ? "Realistic Flight" : "Assisted Flight", BUTTON_NORMAL, true)) profile.settings.realistic = !profile.settings.realistic;
-    if (Button((Rectangle){ right + buttonWidth + 10.0f, panel.y + 88.0f, buttonWidth, 44.0f }, "Take Off", BUTTON_PRIMARY, IsAircraftAllowed(selectedLevel, selectedAircraft))) { watching = false; AskFor(CHANGE_LOAD); }
+    float buttonWidth = (wide - 10.0f) * 0.5f, low = panel.y + 88.0f;
+    if (watching) {
+        // The autopilot always uses assisted flight.
+        if (Button((Rectangle){ right, low, buttonWidth, 44.0f }, "Fly It Yourself", BUTTON_NORMAL, true)) watching = false;
+    } else if (Button((Rectangle){ right, low, buttonWidth, 44.0f }, profile.settings.realistic ? "Realistic Flight" : "Assisted Flight", BUTTON_NORMAL, true)) {
+        profile.settings.realistic = !profile.settings.realistic;
+    }
+    if (Button((Rectangle){ right + buttonWidth + 10.0f, low, buttonWidth, 44.0f }, watching ? "Watch" : "Take Off", BUTTON_PRIMARY, IsAircraftAllowed(selectedLevel, selectedAircraft))) AskFor(CHANGE_LOAD);
     EndEnter();
 }
 
@@ -670,7 +840,7 @@ static void DrawRecords(float dt) {
     DrawMenuShade(0.84f);
     for (int i = 0; i < GetLevelCount(); i++) names[i] = GetLevel(i)->name;
     Rectangle area = GetCanvasArea();
-    if (Header("Best Times", area)) OpenScreen(SCREEN_TITLE);
+    if (Header("Best Times", area)) CloseRecords();
     Enter(1);
     float width = fminf(area.width - 60.0f, 860.0f), x = area.x + (area.width - width) * 0.5f, y = area.y + 72.0f, row = GetRowHeight();
     DrawPanel((Rectangle){ x, y, width, area.height - 92.0f }, 0.88f);
@@ -741,6 +911,7 @@ static void HandleMissionEvents(unsigned events) {
         } else {
             PlaySoundEffect(SOUND_CHECKPOINT);
         }
+        if (task->type == TASK_DROP && world.objects[world.objectCount - 1].type != OBJECT_PARCEL) AddWaterDrop(flight.position, flight.velocity);
         if (!(events & EVENT_WON)) ShowMessage(TextFormat("%d of %d", mission.current, mission.taskCount), COLOR_GOLD);
         VibrateGamepad(0.25f, 0.12f);
         VibratePhone(25);
@@ -762,11 +933,12 @@ static void HandleMissionEvents(unsigned events) {
     if (events & EVENT_WON) {
         PlaySoundEffect(SOUND_WIN);
         ShowMessage("Mission Complete", COLOR_GREEN);
-        PlayMusic(MUSIC_RESULTS);
+        PlayMusic(MUSIC_FINISH);
         if (watching) return;       // The times are only for those who fly.
         FlightModel model = GetFlightModel(&profile.settings);
         bestBefore = GetBestTime(&profile, selectedLevel, model);
         recordRank = GetRecordRank(&profile, selectedLevel, model, GetMissionTime(&mission));
+        KeepAircraftTime(&profile, selectedLevel, model, selectedAircraft, GetMissionTime(&mission));
         profile.logbook[selectedLevel].flights++;
         profile.logbook[selectedLevel].wins++;
         SaveScores(&profile, selectedLevel);
@@ -774,7 +946,7 @@ static void HandleMissionEvents(unsigned events) {
     if (events & EVENT_LOST) {
         if (!watching) { profile.logbook[selectedLevel].flights++; SaveScores(&profile, selectedLevel); }
         PlaySoundEffect(SOUND_LOSE);
-        PlayMusic(MUSIC_RESULTS);
+        PlayMusic(MUSIC_LOST);
     }
 }
 
@@ -793,7 +965,7 @@ static void HandleCrash(void) {
 // Continues the motion of the last two steps, so that it is smooth at any refresh rate.
 static World GetSmoothWorld(float t) {
     World shown = world;
-    for (int i = 0; i < world.objectCount; i++) {
+    for (int i = 0; i < world.objectCount && i < previousCount; i++) {     // A parcel may have just appeared.
         shown.objects[i].position = Vector3Lerp(previousObjects[i], world.objects[i].position, t);
         shown.objects[i].heading = previousHeadings[i] + WrapAngle(world.objects[i].heading - previousHeadings[i]) * t;
     }
@@ -859,7 +1031,7 @@ static void DrawControlHints(void) {
 static void DrawDemoSign(bool touching) {
     if (mission.state != MISSION_RUNNING) return;
     Rectangle area = GetCanvasArea();
-    const char *text = TextFormat("Perfect Flight, %s", GetAircraft(selectedAircraft)->name);
+    const char *text = TextFormat("Autopilot, %s", GetAircraft(selectedAircraft)->name);
     // Right below the clock, which grows with a time limit or a radar. A phone has the speed close to it.
     float size = touching ? 14.0f : 15.0f, height = touching ? 22.0f : 26.0f, width = MeasureLabel(text, size, WEIGHT_BOLD) + 24.0f;
     float x = area.x + 8.0f, y = area.y + (touching ? 84.0f : 90.0f) + (GetTimeLeft(&mission) >= 0.0f ? 24.0f : 0.0f) + (mission.level->radars[0].radius > 0.0f ? 22.0f : 0.0f);
@@ -890,7 +1062,7 @@ static void UpdateFlight(float dt) {
         ShowMessage(GetCameraName(follow.mode), COLOR_IVORY);
     }
     if (input.restart) { PlaySoundEffect(SOUND_CONFIRM); AskFor(CHANGE_RETRY); }
-    if ((input.pause || WasAppSuspended()) && !ended) { PlaySoundEffect(SOUND_BACK); OpenScreen(SCREEN_PAUSE); SaveProfile(&profile); }
+    if ((input.pause || leftApp) && !ended) { PlaySoundEffect(SOUND_BACK); OpenScreen(SCREEN_PAUSE); SaveProfile(&profile); }
     if (input.help) profile.settings.showHelp = !profile.settings.showHelp;
 
     HoldPresses(&presses, &input.pilot);
@@ -955,7 +1127,7 @@ static void DrawPause(float dt) {
     FillRect((Rectangle){ 0.0f, 0.0f, size.x, size.y }, WithAlpha(COLOR_INK, 0.62f * SmoothStep(0.0f, 0.18f, screenTime)));
     Rectangle area = GetCanvasArea();
     Enter(0);
-    const float h = GetRowHeight() > 50.0f ? 56.0f : 46.0f, gap = h + 8.0f, tall = 104.0f + gap * (watching ? 5.0f : 6.0f) + 12.0f;
+    const float h = GetRowHeight() > 50.0f ? 56.0f : 46.0f, gap = h + 8.0f, tall = 104.0f + gap * 6.0f + 12.0f;
     float width = 336.0f, x = area.x + (area.width - width) * 0.5f, y = area.y + (area.height - tall) * 0.5f;
     DrawPanel((Rectangle){ x - 20.0f, y, width + 40.0f, tall }, 0.92f);
     DrawLabel("Paused", x + width * 0.5f, y + 20.0f, 32.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_CENTER);
@@ -964,11 +1136,10 @@ static void DrawPause(float dt) {
     if (Button((Rectangle){ x, y, width, h }, "Resume", BUTTON_PRIMARY, true)) AskFor(CHANGE_RESUME);
     if (Button((Rectangle){ x, y + gap, width, h }, watching ? "Watch Again" : "Restart Mission", BUTTON_NORMAL, true)) AskFor(CHANGE_RETRY);
     if (watching && Button((Rectangle){ x, y + gap * 2.0f, width, h }, "Fly It Yourself", BUTTON_NORMAL, true)) { watching = false; AskFor(CHANGE_RETRY); }
-    if (watching) y += gap;         // Nobody needs help or another aircraft to watch.
-    if (Button((Rectangle){ x, y + gap * 2.0f, width, h }, "Settings", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_PAUSE; OpenScreen(SCREEN_SETTINGS); }
-    if (!watching && Button((Rectangle){ x, y + gap * 3.0f, width, h }, "How to Fly", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_PAUSE; OpenScreen(SCREEN_HELP); }
-    if (!watching && Button((Rectangle){ x, y + gap * 4.0f, width, h }, "Change Aircraft", BUTTON_NORMAL, true)) OpenScreen(SCREEN_CHOICE);
-    if (watching) y -= gap * 2.0f;
+    // Nobody needs help to watch.
+    if (!watching && Button((Rectangle){ x, y + gap * 2.0f, width, h }, "How to Fly", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_PAUSE; OpenScreen(SCREEN_HELP); }
+    if (Button((Rectangle){ x, y + gap * 3.0f, width, h }, "Change Aircraft", BUTTON_NORMAL, true)) OpenScreen(SCREEN_CHOICE);
+    if (Button((Rectangle){ x, y + gap * 4.0f, width, h }, "Settings", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_PAUSE; OpenScreen(SCREEN_SETTINGS); }
     if (Button((Rectangle){ x, y + gap * 5.0f, width, h }, "Leave Mission", BUTTON_QUIET, true)) OpenScreen(SCREEN_LEVELS);
     EndEnter();
 }
@@ -1005,14 +1176,17 @@ static void DrawResult(float dt) {
     float buttons = left - 48.0f, bx = x + 24.0f, step = row + 8.0f, by = y + height - 20.0f - row;
     bool hasNext = selectedLevel + 1 < GetLevelCount();
     if (watching) {
-        if (Button((Rectangle){ bx, by - step * 2.0f, buttons, row }, "Fly It Yourself", BUTTON_PRIMARY, true)) OpenScreen(SCREEN_CHOICE);
+        if (Button((Rectangle){ bx, by - step * 2.0f, buttons, row }, "Fly It Yourself", BUTTON_PRIMARY, true)) OpenChoice(false);
     } else if (won && hasNext) {
-        if (Button((Rectangle){ bx, by - step * 2.0f, buttons, row }, "Next Mission", BUTTON_PRIMARY, true)) { selectedLevel++; if (!IsAircraftAllowed(selectedLevel, selectedAircraft)) selectedAircraft = GetLevel(selectedLevel)->recommended; OpenScreen(SCREEN_CHOICE); }
+        if (Button((Rectangle){ bx, by - step * 2.0f, buttons, row }, "Next Mission", BUTTON_PRIMARY, true)) { selectedLevel++; OpenChoice(false); }
     } else if (!won) {
         if (Button((Rectangle){ bx, by - step * 2.0f, buttons, row }, "Try Again", BUTTON_PRIMARY, true)) AskFor(CHANGE_RETRY);
     }
-    if (won || watching) { if (Button((Rectangle){ bx, by - step, buttons, row }, watching ? "Watch Again" : "Fly Again", BUTTON_NORMAL, true)) AskFor(CHANGE_RETRY); }
-    else if (Button((Rectangle){ bx, by - step, buttons, row }, "Change Aircraft", BUTTON_NORMAL, true)) OpenScreen(SCREEN_CHOICE);
+    // After "Try Again" there is no need to offer the same flight twice.
+    bool again = won || watching;
+    float half = again ? (buttons - 8.0f) * 0.5f : buttons;
+    if (again && Button((Rectangle){ bx, by - step, half, row }, watching ? "Watch Again" : "Fly Again", BUTTON_NORMAL, true)) AskFor(CHANGE_RETRY);
+    if (Button((Rectangle){ bx + buttons - half, by - step, half, row }, "Change Aircraft", BUTTON_NORMAL, true)) OpenScreen(SCREEN_CHOICE);
     if (Button((Rectangle){ bx, by, buttons, row }, "Missions", BUTTON_NORMAL, true)) OpenScreen(SCREEN_LEVELS);
     if (table) DrawRecordTable((Rectangle){ x + left, y + 12.0f, width - left - 12.0f, height - 28.0f }, selectedLevel, model, recordRank);
     EndEnter();
@@ -1119,6 +1293,7 @@ static void DrawLoading(float dt) {
 static void WatchPerformance(float dt) {
     static float wait, calm;            // Seconds since the last look, and flying with a lot of room to spare.
     static Quality most = QUALITY_ULTRA;
+    static Screen watched = SCREEN_TITLE;
     if (profile.settings.quality >= 0) { SetRenderResolution(1.0f); return; }
     if (!IsPhone() && !IsWindowFocused()) { wait = 0.0f; return; }      // The system slows down a window behind another one.
     bool flying = screen == SCREEN_FLIGHT && loadStage == LOAD_NONE;
@@ -1131,18 +1306,38 @@ static void WatchPerformance(float dt) {
     wait += dt;
     if (wait < 0.5f) return;
     wait = 0.0f;
-    float load = GetFrameWork() / (fmaxf(GetWantedPeriod(), 1.0f / 60.0f) * 0.80f), share = GetRenderResolution();
+    float work = GetFrameWork(), load = work / (fmaxf(GetWantedPeriod(), 1.0f / 60.0f) * 0.80f), share = GetRenderResolution();
+    if (work <= 0.0f) return;
     if (flying) calm = share >= 1.0f && load < 0.38f ? calm + 0.5f : 0.0f;
+    // After painting fewer pixels, looks if it was worth it. If not, they come back.
+    static float triedWork, triedShare, useless;     // `useless`: seconds left without trying again.
+    if (screen != watched) { watched = screen; triedWork = useless = 0.0f; return; }
+    useless = fmaxf(useless - 0.5f, 0.0f);
+    if (triedWork > 0.0f) {
+        bool helped = DidPixelsHelp(triedWork, triedShare, work, share);
+        triedWork = 0.0f;
+        if (!helped) {
+            SetRenderResolution(1.0f);
+            ForgetFrameWork();
+            useless = 30.0f;
+            return;
+        }
+    }
     if (load < 0.70f) SetRenderResolution(share + 0.05f);
     if (load <= 1.0f) return;
-    float least = automaticQuality > QUALITY_LOW ? 0.6f : 0.4f;      // With nothing else to give up, a blurred image is better than a slow one.
-    if (share > least + 0.02f) {
+    float least = automaticQuality > QUALITY_LOW ? 0.7f : 0.4f;      // With nothing else to give up, a blurred image is better than a slow one.
+    if (useless <= 0.0f && share > least + 0.02f) {
+        triedWork = work;
+        triedShare = share;
         SetRenderResolution(fmaxf(share * fmaxf(sqrtf(1.0f / load), 0.8f), least));
+        ForgetFrameWork();
     } else if (flying && automaticQuality > QUALITY_LOW) {     // In the menus, a screen that is switched off also looks slow.
         automaticQuality = most = (Quality)((int)automaticQuality - 1);
         profile.settings.balanced = (int)automaticQuality;
         SetRenderQuality(automaticQuality);
-        SetRenderResolution(0.8f);
+        SetRenderResolution(useless > 0.0f ? 1.0f : 0.8f);
+        ForgetFrameWork();
+        useless = 0.0f;
     }
 }
 
@@ -1150,7 +1345,8 @@ static void GoBack(void) {
     PlaySoundEffect(SOUND_BACK);
     switch (screen) {
         case SCREEN_TITLE: break;       // Leaving the game takes a deliberate choice.
-        case SCREEN_LEVELS: case SCREEN_RECORDS: OpenScreen(SCREEN_TITLE); break;
+        case SCREEN_LEVELS: OpenScreen(SCREEN_TITLE); break;
+        case SCREEN_RECORDS: CloseRecords(); break;
         case SCREEN_CHOICE: case SCREEN_RESULT: OpenScreen(SCREEN_LEVELS); break;
         case SCREEN_HANGAR: if (!StepBackInHangar()) OpenScreen(SCREEN_TITLE); break;
         case SCREEN_SETTINGS: case SCREEN_HELP: SaveProfile(&profile); OpenScreen(settingsReturn); break;
@@ -1333,6 +1529,7 @@ void UpdateApp(float dt) {
     appTime += dt;
     screenTime += dt;
     UpdateInput(dt);
+    leftApp = WasAppSuspended();        // Asked in the menus too, or the next flight would begin paused.
     if (!IsPhone() && IsKeyPressed(KEY_F11)) {
         profile.settings.windowed = !profile.settings.windowed;
         ApplySettings();
@@ -1354,11 +1551,11 @@ void UpdateApp(float dt) {
     } else {
         MenuInput input = GetMenuInput(dt);
         SetFlightAudio(NULL, false);
-        int first = screen == SCREEN_LEVELS ? selectedLevel + 1 : screen == SCREEN_CHOICE ? (int)selectedAircraft + 1 : screen == SCREEN_HANGAR ? GetHangarFocus() : screen == SCREEN_SETTINGS || screen == SCREEN_RECORDS ? 1 : 0;
+        int first = screen == SCREEN_LEVELS ? selectedLevel % LEVELS_PER_PAGE + 1 + CountLevelPages() : screen == SCREEN_CHOICE ? (int)selectedAircraft + 1 : screen == SCREEN_HANGAR ? GetHangarFocus() : screen == SCREEN_SETTINGS || screen == SCREEN_RECORDS ? 1 : 0;
         BeginWidgets(&input, screen == SCREEN_HANGAR ? 100 + GetHangarList() : (int)screen, first, dt);
         switch (screen) {
             case SCREEN_TITLE: DrawTitle(dt); break;
-            case SCREEN_LEVELS: DrawLevels(dt); break;
+            case SCREEN_LEVELS: DrawLevels(dt, &input); break;
             case SCREEN_CHOICE: DrawChoice(dt); break;
             case SCREEN_HANGAR: DrawHangar(dt, &input); break;
             case SCREEN_SETTINGS: DrawSettings(dt); break;
@@ -1401,6 +1598,7 @@ void OpenAppScreen(const char *name, int level, int aircraft) {
     selectedLevel = recordsLevel = strcmp(name, "hangar") == 0 ? 0 : level;
     selectedAircraft = (AircraftId)aircraft;
     watching = strncmp(name, "demo", 4) == 0;       // Also "demo-pause" and "demo-result".
+    if (strcmp(name, "demo-choice") == 0) { ShowScreen(SCREEN_CHOICE); return; }
     if (watching) {
         selectedAircraft = GetLevel(level)->recommended;
         demoDevice = (InputDevice)aircraft;

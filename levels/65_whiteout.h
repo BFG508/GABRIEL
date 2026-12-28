@@ -1,0 +1,11 @@
+{
+    .key = "whiteout", .name = "Whiteout", .kind = KIND_RESCUE, .difficulty = 5,
+    .briefing = "Snow, Wind and Two Climbers Who Cannot Wait for Better Weather.",
+    .map = MAP_ALPS, .timeOfDay = TIME_SNOWFALL,
+    .weather = { .wind = { 6.0f, 0.0f, 3.0f }, .gusts = 4.0f, .turbulence = 0.35f, .visibility = 1900.0f },
+    .startX = 60.0f, .startZ = 420.0f,
+    .allowed = ALLOW_SMALL_HELICOPTERS, .recommended = AIRCRAFT_H145,
+    .medals = { 195.0f, 255.0f, 370.0f },
+    .objects = { { .type = OBJECT_CLIMBER, .x = -1240.0f, .z = -1300.0f }, { .type = OBJECT_CLIMBER, .x = -1200.0f, .z = -2900.0f } },
+    .tasks = { HOVER(-1240.0f, -1300.0f), HOVER(-1200.0f, -2900.0f), LAND(190.0f, 420.0f) },
+},

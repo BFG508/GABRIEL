@@ -15,6 +15,9 @@ void PrepareScenery(const World *world);
 typedef enum SceneryLayer { LAYER_SOLID, LAYER_MARKINGS, LAYER_PAVEMENT } SceneryLayer;
 void DrawObjects(const World *world, SceneryLayer layer, Vector3 camera, float range, DrawMeshFunction draw);
 
+// Where another aircraft flies. The renderer draws it with a model of the game.
+Matrix GetTrafficTransform(const WorldObject *airplane);
+
 Mesh GetRingMesh(void);         // Radius 1, facing +Z.
 Mesh GetDomeMesh(void);         // Radius 1, flat side down.
 Mesh GetStudioFloorMesh(void);

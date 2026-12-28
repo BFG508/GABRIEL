@@ -20,6 +20,7 @@ void WaitForGraphics(void);     // Returns when the graphics card has nothing le
 
 int GetGraphicsId(void);        // A number from 0 to 999999 that changes with the graphics card or its driver.
 
+bool HasCheapSamples(void);             // On most phones, several samples for each pixel cost nearly nothing.
 bool CanDrawOffscreen(void);           // False with a driver that is too old for the game.
 
 #endif

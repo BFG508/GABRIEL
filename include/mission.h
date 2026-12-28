@@ -23,7 +23,7 @@ typedef struct Mission {
     float time, penalty;
     float detection;                // 0..1. At 1 the radar has found you.
     bool exposed;                   // Being seen right now.
-    float hold;                     // Progress of a hover or a full stop, 0..1.
+    float hold;                     // Progress of a hover, a full stop, a climb or a sprint, 0..1.
     float endTimer;                 // Seconds since the mission ended.
     Vector3 start, lastPosition;
     float clipCooldown;
@@ -46,5 +46,7 @@ int GetMedal(const LevelDef *level, float time);
 const char *GetTaskText(const Mission *mission);
 float GetTimeLeft(const Mission *mission);          // Negative when there is no limit.
 Vector3 GetRingNormal(const Task *task);
+bool HasTarget(const Task *task);                   // False for a height or a speed, which are the same everywhere.
+Vector3 GetNose(const Flight *flight);
 
 #endif

@@ -3,12 +3,18 @@
 #include <math.h>
 
 // Ways to fly the same course. How hard it turns, and how much it lines up with
-// each ring before it arrives, first between hills and then in open air.
-typedef struct Style { float lowGrip, lowLead, grip, lead; } Style;
+// each ring before it arrives, first between hills and then in open air. On an
+// arc, `haste` is how much of that turn it asks for. `pace` is the part of the
+// usual speed: an aircraft too fast or too heavy for a course needs less of it.
+typedef struct Style { float lowGrip, lowLead, grip, lead, haste, pace; } Style;
 static const Style styles[AUTOPILOT_STYLES] = {
-    { 0.50f, 0.12f, 0.72f, 0.26f }, { 0.50f, 0.20f, 0.72f, 0.35f }, { 0.60f, 0.24f, 0.72f, 0.20f },
-    { 0.45f, 0.16f, 0.62f, 0.30f }, { 0.40f, 0.12f, 0.62f, 0.20f }, { 0.55f, 0.08f, 0.55f, 0.35f },
+    { 0.50f, 0.12f, 0.72f, 0.26f, 1.00f, 1.00f }, { 0.50f, 0.20f, 0.72f, 0.35f, 1.15f, 1.00f }, { 0.60f, 0.24f, 0.72f, 0.20f, 1.30f, 1.00f },
+    { 0.45f, 0.16f, 0.62f, 0.30f, 1.00f, 1.00f }, { 0.40f, 0.12f, 0.50f, 0.20f, 1.20f, 1.00f }, { 0.55f, 0.08f, 0.40f, 0.35f, 1.10f, 1.00f },
+    { 0.45f, 0.20f, 0.50f, 0.30f, 1.10f, 0.80f }, { 0.40f, 0.25f, 0.45f, 0.35f, 1.20f, 0.65f }, { 0.35f, 0.12f, 0.35f, 0.25f, 1.00f, 0.65f },
+    { 0.35f, 0.25f, 0.35f, 0.40f, 1.30f, 0.50f }, { 0.30f, 0.15f, 0.30f, 0.20f, 1.10f, 0.50f }, { 0.25f, 0.20f, 0.25f, 0.30f, 1.20f, 0.35f },
 };
+
+static const Style *GetStyle(const Autopilot *pilot) { return &styles[pilot->style >= 0 && pilot->style < AUTOPILOT_STYLES ? pilot->style : 0]; }
 
 static float SteerTo(const Flight *flight, float dx, float dz) {
     float track = atan2f(flight->velocity.x, -flight->velocity.z);
@@ -21,15 +27,32 @@ float GetClimbStick(const Flight *flight, float path) {
     return ClampF(path / (path < 0.0f ? limit * 1.5f : limit), -1.0f, 1.0f);
 }
 
+// How hard to bank for each radian of error. A fast or lazy aircraft needs more to turn just as soon.
+static float GetRollGain(const Flight *flight) {
+    return fmaxf(2.4f, flight->airspeed * 0.18f / (GRAVITY * flight->spec->maxBank * DEG2RAD));
+}
+
+// The climb that clears a place which the aircraft reaches after flying `distance`.
+static float ClearPlace(const World *world, const Flight *flight, float x, float z, float distance, float wanted, float margin) {
+    // The bottom of the sea lies lower than the water, which also ends the flight.
+    float ground = fmaxf(GetTerrainHeight(world, x, z) + margin, world->waterLevel + fminf(margin, 20.0f));
+    float needed = ground - flight->position.y;
+    return needed > 0.0f ? fmaxf(wanted, atan2f(needed, distance + 1.0f)) : wanted;
+}
+
 static float ClearTerrain(const World *world, const Flight *flight, float wanted, float margin, float step) {
+    float speed = GetGroundSpeed(flight);
+    // Straight on, and also along the turn: a fast and heavy aircraft would see a hill beside it too late.
+    float turn = GRAVITY * tanf(ClampF(flight->bank, -1.2f, 1.2f)) / fmaxf(speed, 20.0f);
+    float course = atan2f(flight->velocity.x, -flight->velocity.z), x = flight->position.x, z = flight->position.z;
+    bool wide = flight->spec->mass > 50000.0f;
     for (int i = 1; i <= 6; i++) {
         float t = (float)i * step;
-        float x = flight->position.x + flight->velocity.x * t, z = flight->position.z + flight->velocity.z * t;
-        // The bottom of the sea lies lower than the water, which also ends the flight.
-        float ground = fmaxf(GetTerrainHeight(world, x, z) + margin, world->waterLevel + fminf(margin, 20.0f));
-        float needed = ground - flight->position.y;
-        float path = atan2f(needed, GetGroundSpeed(flight) * t + 1.0f);
-        if (needed > 0.0f && path > wanted) wanted = path;
+        wanted = ClearPlace(world, flight, flight->position.x + flight->velocity.x * t, flight->position.z + flight->velocity.z * t, speed * t, wanted, margin);
+        if (!wide) continue;
+        x += sinf(course + turn * (t - step * 0.5f)) * speed * step;
+        z -= cosf(course + turn * (t - step * 0.5f)) * speed * step;
+        wanted = ClearPlace(world, flight, x, z, speed * t, wanted, margin);
     }
     return wanted;
 }
@@ -43,7 +66,7 @@ static PilotInput FlyTo(const Flight *flight, const World *world, Vector3 target
     PilotInput input = { .throttleSet = -1.0f };
     float dx = target.x - flight->position.x, dz = target.z - flight->position.z;
     float distance = sqrtf(dx * dx + dz * dz);
-    input.roll = ClampF(SteerTo(flight, dx, dz) * 2.4f, -1.0f, 1.0f);
+    input.roll = ClampF(SteerTo(flight, dx, dz) * GetRollGain(flight), -1.0f, 1.0f);
     float path = atan2f(target.y - flight->position.y, fmaxf(distance, 60.0f));
     if (margin > 0.0f) path = ClearTerrain(world, flight, path, margin, step);
     input.pitch = GetClimbStick(flight, path);
@@ -52,8 +75,17 @@ static PilotInput FlyTo(const Flight *flight, const World *world, Vector3 target
     return input;
 }
 
+// A stretch of open water works like a runway.
+static WorldObject GetLandingPlace(const Mission *mission, const World *world, const Flight *flight) {
+    const Task *task = &mission->level->tasks[mission->current];
+    if (task->type != TASK_DITCH) return world->objects[mission->targetObjects[mission->current]];
+    Vector3 middle = mission->targets[mission->current];
+    middle.y = world->waterLevel + flight->spec->bodyRadius - flight->spec->gearHeight;
+    return (WorldObject){ .type = OBJECT_RUNWAY, .position = middle, .heading = task->yaw * DEG2RAD, .length = 1600.0f };
+}
+
 static PilotInput LandAirplane(Autopilot *pilot, const Mission *mission, const World *world, const Flight *flight) {
-    const WorldObject *place = &world->objects[mission->targetObjects[mission->current]];
+    const WorldObject spot = GetLandingPlace(mission, world, flight), *place = &spot;
     bool ship = place->type == OBJECT_CARRIER;
     float yaw = place->heading;
     Vector3 axis = { -sinf(yaw), 0.0f, -cosf(yaw) };
@@ -68,7 +100,10 @@ static PilotInput LandAirplane(Autopilot *pilot, const Mission *mission, const W
     if (reversed) axis = Vector3Negate(axis);
     float stall = GetStallSpeed(flight->spec, true);
     float slope = 3.6f * DEG2RAD;
-    float inset = ship ? -95.0f : -(place->length * 0.5f - 170.0f);
+    // On a short strip every meter counts, so the wheels go down close to its start.
+    float inset = ship ? -95.0f : -(place->length * 0.5f - fminf(place->length * 0.14f, 170.0f));
+    // The careful ones aim before the strip, because the aircraft floats a little before it touches.
+    if (!ship && place->length < 400.0f) inset -= 80.0f * (1.0f - GetStyle(pilot)->pace);
     Vector3 touchdown = Vector3Add(place->position, Vector3Scale(axis, inset));
     touchdown.y = place->position.y + GetDeckHeight(place->type) + flight->spec->gearHeight;
     Vector3 relative = Vector3Subtract(flight->position, touchdown);
@@ -78,16 +113,18 @@ static PilotInput LandAirplane(Autopilot *pilot, const Mission *mission, const W
     PilotInput input;
 
     if (flight->onGround) {
-        input = (PilotInput){ .throttleSet = 0.0f, .throttleChange = -1.0f, .brake = true };
+        input = (PilotInput){ .throttleSet = -1.0f, .throttleChange = -1.0f, .brake = true };
         float error = WrapAngle(atan2f(axis.x, -axis.z) - flight->heading) - across * 0.01f;
         input.roll = ClampF(error * 1.5f, -0.6f, 0.6f);
         return input;
     }
-    float target = stall * (ship ? 1.28f : 1.36f);
+    bool shortStrip = !ship && place->length < 400.0f;
+    float target = stall * (ship ? 1.28f : shortStrip ? 1.20f : 1.36f);
     // As fast as the airbrakes allow: the speed that can still be lost before the runway.
     float quickest = sqrtf(target * target + 2.0f * 1.7f * fmaxf(before - target * 9.0f, 0.0f));
     quickest = fminf(quickest, flight->spec->maxSpeed * 0.94f);
     float approach = fmaxf(stall * 34.0f, 2000.0f);
+    if (flight->spec->mass > 50000.0f) approach = 3500.0f;     // They need a long time to line up.
     if (flight->engineFailed) approach = 1500.0f;
     if (!final) {
         Vector3 gate = Vector3Subtract(touchdown, Vector3Scale(axis, approach));
@@ -97,9 +134,10 @@ static PilotInput LandAirplane(Autopilot *pilot, const Mission *mission, const W
             pilot->phase += 2;
         }
         input = FlyTo(flight, world, gate, 90.0f, 1.5f);
+        if (flight->heightAboveGround < 45.0f) input.roll = ClampF(input.roll, -0.4f, 0.4f);        // There may be trees beside the runway.
         // Fast on the way, and slow enough to turn at the gate.
         float gateSpeed = fmaxf(stall * 1.9f, flight->spec->cruiseSpeed * 0.7f), away = Vector3Distance(gate, flight->position);
-        float allowed = fminf(sqrtf(gateSpeed * gateSpeed + 2.0f * 1.7f * fmaxf(away - 700.0f, 0.0f)), flight->spec->maxSpeed * 0.94f);
+        float allowed = fminf(sqrtf(gateSpeed * gateSpeed + 2.0f * 1.7f * fmaxf(away - 700.0f, 0.0f)), fmaxf(flight->spec->maxSpeed * 0.94f * GetStyle(pilot)->pace, gateSpeed));
         if (fabsf(SteerTo(flight, gate.x - flight->position.x, gate.z - flight->position.z)) > 0.5f) allowed = gateSpeed;
         HoldSpeed(&input, flight, allowed);
         input.brake = flight->airspeed > allowed * 1.10f;
@@ -111,22 +149,93 @@ static PilotInput LandAirplane(Autopilot *pilot, const Mission *mission, const W
     Vector3 lead = Vector3Scale(place->velocity, ahead / speed);
     Vector3 aim = Vector3Add(Vector3Subtract(touchdown, Vector3Scale(axis, before - ahead)), lead);
     input = (PilotInput){ .throttleSet = -1.0f };
-    input.roll = ClampF(SteerTo(flight, aim.x - flight->position.x, aim.z - flight->position.z) * 3.0f, -1.0f, 1.0f);
+    input.roll = ClampF(SteerTo(flight, aim.x - flight->position.x, aim.z - flight->position.z) * fmaxf(GetRollGain(flight), 3.0f), -1.0f, 1.0f);
     float wantedHeight = fmaxf(before, -200.0f) * tanf(slope);
     float closing = speed - Vector3DotProduct(place->velocity, axis);       // A ship sails away meanwhile.
     float path = -slope * closing / speed + ClampF((wantedHeight - relative.y) / (speed * 1.8f), -0.14f, 0.12f);
     if (flight->engineFailed) path = atan2f(-relative.y, fmaxf(before, 80.0f));
+    // Not down among the trees while the turn toward the runway is still going on.
+    else if (!ship && Vector3DotProduct(flight->velocity, axis) < 0.3f * speed) path = fmaxf(path, 0.0f);
+    // A deck is too short to flatten the end of the slope: from there, straight to the wires.
+    if (ship && before < 350.0f && relative.y > 0.0f) path = fminf(path, -fmaxf(atan2f(relative.y, fmaxf(before, 60.0f)), 0.06f) * closing / speed);
     input.pitch = GetClimbStick(flight, path);
     if (flight->engineFailed && before < 2500.0f && relative.y > before * 0.16f) input.brake = true;
     HoldSpeed(&input, flight, quickest);
     if (relative.y < 6.0f && before < 60.0f) input.throttleChange = -1.0f;
-    if (!flight->engineFailed && flight->airspeed > quickest * 1.08f) input.brake = true;
+    if (flight->airspeed > quickest * 1.08f && (!flight->engineFailed || relative.y > before * 0.05f)) input.brake = true;
     // Missed it: go around.
     if (before < (ship ? -230.0f : -place->length * 0.75f)) pilot->phase = 0;
     return input;
 }
 
-static PilotInput FlyHelicopter(const Mission *mission, const World *world, const Flight *flight) {
+// Behind another airplane: point ahead of the place to keep, and trade the
+// distance that is left for speed.
+static PilotInput FlyBehind(const Mission *mission, const World *world, const Flight *flight) {
+    const WorldObject *leader = &world->objects[mission->targetObjects[mission->current]];
+    Vector3 place = mission->targets[mission->current], offset = Vector3Subtract(place, flight->position);
+    float pace = Vector3Length(leader->velocity), distance = Vector3Length(offset);
+    // From far away, fly to where it will be.
+    float later = distance > 900.0f ? fminf(distance / fmaxf(flight->airspeed, 30.0f), 40.0f) * 0.8f : 0.0f;
+    float turn = leader->motion == MOTION_CIRCLE ? leader->speed / leader->circleRadius : 0.0f;
+    float heading = leader->heading + turn * later * 0.5f;
+    Vector3 course = { -sinf(heading), 0.0f, -cosf(heading) };
+    Vector3 aim = Vector3Add(place, Vector3Scale(course, pace * later));
+    float ahead = Vector3DotProduct((Vector3){ offset.x, 0.0f, offset.z }, (Vector3){ -sinf(leader->heading), 0.0f, -cosf(leader->heading) });
+    if (later <= 0.0f) {
+        float lead = pace * 3.0f;
+        heading = leader->heading + turn * 1.5f;
+        aim = Vector3Add(place, (Vector3){ -sinf(heading) * lead, 0.0f, -cosf(heading) * lead });
+    }
+    PilotInput input = { .throttleSet = -1.0f };
+    input.roll = ClampF(SteerTo(flight, aim.x - flight->position.x, aim.z - flight->position.z) * 2.4f, -1.0f, 1.0f);
+    input.pitch = GetClimbStick(flight, ClampF(atan2f(offset.y, fmaxf(flight->airspeed * 4.0f, distance)), -0.3f, 0.3f));
+    float speed = later > 0.0f ? flight->spec->maxSpeed * 0.8f : pace + ClampF(ahead * 0.09f, -20.0f, 45.0f);
+    speed = fminf(speed, pace + 90.0f);
+    HoldSpeed(&input, flight, speed);
+    input.brake = flight->airspeed > speed + 12.0f;
+    return input;
+}
+
+// So long and so heavy that it must know where to stop a minute before.
+static PilotInput FlyAirship(const Autopilot *pilot, const Mission *mission, const World *world, const Flight *flight) {
+    const Task *task = &mission->level->tasks[mission->current];
+    const AircraftSpec *spec = flight->spec;
+    Vector3 target = mission->targets[mission->current];
+    PilotInput input = { .throttleSet = -1.0f };
+    bool mooring = task->type == TASK_MOOR, landing = task->type == TASK_LAND, precise = mooring || landing;
+    float dx = target.x - flight->position.x, dz = target.z - flight->position.z, distance = sqrtf(dx * dx + dz * dz);
+    float left = mooring ? distance - spec->length * 0.5f : distance;       // For the nose, or for the middle.
+    if (landing && flight->onGround) return (PilotInput){ .throttleSet = -1.0f, .brake = true, .pitch = -0.2f };
+    if (task->type == TASK_RING && pilot->style > 0) {
+        Vector3 normal = GetRingNormal(task);
+        if (normal.x * dx + normal.z * dz < 0.0f) normal = Vector3Negate(normal);
+        dx -= normal.x * distance * GetStyle(pilot)->lead;
+        dz -= normal.z * distance * GetStyle(pilot)->lead;
+    }
+    float error = WrapAngle(atan2f(dx, -dz) - flight->heading);
+    bool there = precise && left < 6.0f;
+    if (!there) input.roll = ClampF(error * 2.2f - flight->rates.y * 5.0f, -1.0f, 1.0f);
+    float speed = spec->maxSpeed * 0.97f * GetStyle(pilot)->pace;
+    if (precise) speed = fminf(speed, sqrtf(2.0f * 0.35f * fmaxf(left - 4.0f, 0.0f)));
+    // A target inside the turning circle needs a slower and tighter turn.
+    speed *= ClampF(1.25f - fabsf(error) * 0.8f, 0.25f, 1.0f);
+    if (there) speed = ClampF((left - 2.0f) * 0.12f, -1.5f, 1.0f);
+    input.throttleChange = ClampF((speed / spec->maxSpeed - flight->throttle) * 10.0f, -1.0f, 1.0f);
+    float height = target.y;
+    if (landing) height = left > 60.0f ? target.y + 70.0f : target.y;
+    // Rise early for the hills on the way.
+    float climb = (height - flight->position.y) * 0.16f;
+    for (int i = 0; i <= 6 && !(precise && left < 200.0f); i++) {
+        float t = (float)i * 6.0f, x = flight->position.x + flight->velocity.x * t, z = flight->position.z + flight->velocity.z * t;
+        float needed = fmaxf(GetTerrainHeight(world, x, z), world->waterLevel) + spec->gearHeight + 45.0f - flight->position.y;
+        climb = fmaxf(climb, needed / fmaxf(t, 4.0f));
+    }
+    input.pitch = ClampF(climb / spec->maxClimb, -1.0f, 1.0f);
+    if (flight->onGround) input.pitch = fmaxf(input.pitch, 0.6f);
+    return input;
+}
+
+static PilotInput FlyHelicopter(const Autopilot *pilot, const Mission *mission, const World *world, const Flight *flight) {
     const Task *task = &mission->level->tasks[mission->current];
     Vector3 target = mission->targets[mission->current];
     PilotInput input = { .throttleSet = -1.0f };
@@ -140,7 +249,14 @@ static PilotInput FlyHelicopter(const Mission *mission, const World *world, cons
         input.pitch = -0.2f;
         return input;
     }
-    float reach = precise ? sqrtf(2.0f * 3.0f * distance) * 0.85f : flight->spec->maxSpeed * 0.95f;
+    float reach = precise ? sqrtf(2.0f * 3.0f * distance) * 0.85f : flight->spec->maxSpeed * 0.95f * GetStyle(pilot)->pace;
+    if (task->type == TASK_RING && pilot->style > 0) {
+        // Come in square to the ring, like an airplane.
+        Vector3 normal = GetRingNormal(task);
+        if (normal.x * dx + normal.z * dz < 0.0f) normal = Vector3Negate(normal);
+        dx -= normal.x * distance * GetStyle(pilot)->lead;
+        dz -= normal.z * distance * GetStyle(pilot)->lead;
+    }
     float rise = target.y - flight->position.y;
     if (rise > 5.0f) reach = fminf(reach, distance * flight->spec->maxClimb * 0.8f / rise);
     float gain = distance > 0.1f ? fminf(reach, distance * 0.25f) / distance : 0.0f;
@@ -157,7 +273,7 @@ static PilotInput FlyHelicopter(const Mission *mission, const World *world, cons
     float throttle = ClampF(limited / flight->spec->maxSpeed, -0.25f, 1.0f);
     input.throttleChange = ClampF((throttle - flight->throttle) * 12.0f, -1.0f, 1.0f);
 
-    float height = target.y;
+    float height = task->type == TASK_DROP ? target.y - task->height * 0.45f : target.y;
     if (task->type == TASK_LAND) height = target.y + flight->spec->gearHeight + (distance > 8.0f ? fminf(8.0f + distance * 0.12f, 60.0f) : -4.0f);
     float climb = (height - flight->position.y) * 0.45f;
     if (distance > 90.0f || task->type != TASK_LAND) {
@@ -165,7 +281,7 @@ static PilotInput FlyHelicopter(const Mission *mission, const World *world, cons
             float t = (float)i * 1.2f;
             if (precise) t = fminf(t, distance / fmaxf(GetGroundSpeed(flight), 1.0f));      // The mountain behind the climber does not matter.
             float ground = fmaxf(GetTerrainHeight(world, flight->position.x + flight->velocity.x * t, flight->position.z + flight->velocity.z * t), world->waterLevel);
-            float needed = ground + (precise ? ClampF(9.0f + (distance - 40.0f) * 0.15f, 9.0f, 30.0f) : 34.0f) - flight->position.y;
+            float needed = ground + (task->type == TASK_DROP ? 24.0f : precise ? ClampF(9.0f + (distance - 40.0f) * 0.15f, 9.0f, 30.0f) : 34.0f) - flight->position.y;
             climb = fmaxf(climb, needed / fmaxf(t, 1.0f));
         }
     }
@@ -179,31 +295,58 @@ static PilotInput FlyHelicopter(const Mission *mission, const World *world, cons
 PilotInput FlyAutopilot(Autopilot *pilot, const Mission *mission, const World *world, const Flight *flight) {
     if (mission->current >= mission->taskCount) return (PilotInput){ .throttleSet = -1.0f, .pitch = 0.01f };
     if (pilot->task != mission->current) *pilot = (Autopilot){ .task = mission->current, .style = pilot->style };
-    if (IsHelicopter(flight->id)) return FlyHelicopter(mission, world, flight);
+    if (flight->spec->engine == ENGINE_AIRSHIP) return FlyAirship(pilot, mission, world, flight);
+    if (CanHover(flight->id)) return FlyHelicopter(pilot, mission, world, flight);
     const Task *task = &mission->level->tasks[mission->current];
     const AircraftSpec *spec = flight->spec;
 
-    if (flight->onGround && task->type != TASK_LAND) {
+    bool landing = task->type == TASK_LAND || task->type == TASK_TOUCH || task->type == TASK_DITCH;
+    if (flight->onGround && !landing) {
         bool fast = flight->airspeed > GetStallSpeed(spec, spec->hasFlaps) * 1.12f;
         return (PilotInput){ .throttleSet = -1.0f, .throttleChange = 1.0f, .pitch = fast ? 0.7f : 0.0f };
     }
-    if (task->type == TASK_LAND) {
+    if (landing) {
         // Leave the last airstrip before looking for the next one.
         int place = mission->targetObjects[mission->current];
-        if (flight->onGround && flight->ground.object != place) {
+        if (flight->onGround && task->type != TASK_DITCH && flight->ground.object != place) {
             bool fast = flight->airspeed > GetStallSpeed(spec, spec->hasFlaps) * 1.12f;
             return (PilotInput){ .throttleSet = -1.0f, .throttleChange = 1.0f, .pitch = fast ? 0.7f : 0.0f };
         }
         return LandAirplane(pilot, mission, world, flight);
     }
-    if (mission->level->aerobatic && mission->current >= 1 && mission->current <= 3) {
-        if (mission->current < 3 || flight->pitch < -0.15f || GetUp(flight).y < 0.0f) {
+    // A loop goes from the ring that lies flat to the second one after it, which is back at the bottom.
+    int sinceFlat = 3;
+    for (int i = 0; i < 3 && i <= mission->current; i++) if (mission->level->tasks[mission->current - i].pitch > 85.0f) { sinceFlat = i; break; }
+    if (mission->level->aerobatic && sinceFlat < 3) {
+        if (sinceFlat < 2 || flight->pitch < -0.15f || GetUp(flight).y < 0.0f) {
             return (PilotInput){ .throttleSet = -1.0f, .throttleChange = 1.0f, .pitch = 1.0f };
         }
     }
-    const Style *style = &styles[pilot->style >= 0 && pilot->style < AUTOPILOT_STYLES ? pilot->style : 0];
+    if (task->type == TASK_FOLLOW) return FlyBehind(mission, world, flight);
+    const Style *style = GetStyle(pilot);
     bool low = mission->level->ceiling > 0.0f || mission->level->map == MAP_CANYON;
+    bool fast = mission->level->kind == KIND_SPEED || mission->level->kind == KIND_ALTITUDE, open = fast && !low;
     Vector3 target = mission->targets[mission->current];
+    float thin = GetThinAir(flight->position.y);
+    if (!HasTarget(task)) {
+        // Straight on, unless the course leaves the map behind.
+        float away = sqrtf(flight->position.x * flight->position.x + flight->position.z * flight->position.z);
+        float ceiling = mission->level->ceiling;
+        float path = ceiling > 0.0f ? ClampF((ceiling * 0.6f - flight->heightAboveGround) / (flight->airspeed * 3.0f), -0.05f, 0.05f) : 0.02f;
+        if (task->type == TASK_CLIMB) {
+            // Climb as steeply as the speed allows.
+            float best = GetStallSpeed(spec, false) * thin * 2.6f;
+            path = spec->maxClimb * DEG2RAD * ClampF((flight->airspeed - best * 0.8f) / (best * 0.4f), 0.05f, 1.0f);
+        }
+        path = ClearTerrain(world, flight, path, low ? 35.0f : 60.0f, 1.5f);
+        PilotInput input = { .throttleSet = -1.0f, .throttleChange = 1.0f, .pitch = GetClimbStick(flight, path) };
+        if (task->x != 0.0f || task->z != 0.0f || away > 9000.0f) {
+            input.roll = ClampF(SteerTo(flight, target.x - flight->position.x, target.z - flight->position.z) * 1.5f, -0.6f, 0.6f);
+            if (Vector2Distance((Vector2){ target.x, target.z }, (Vector2){ flight->position.x, flight->position.z }) < 2500.0f) input.roll = 0.0f;
+        }
+        return input;
+    }
+    if (task->type == TASK_DROP) target.y -= task->height * 0.45f;
     if (task->type == TASK_RING) {
         // Come in square to the ring instead of cutting across it.
         Vector3 normal = GetRingNormal(task);
@@ -212,26 +355,60 @@ PilotInput FlyAutopilot(Autopilot *pilot, const Mission *mission, const World *w
         if (Vector3DotProduct(normal, offset) < 0.0f) normal = Vector3Negate(normal);
         target = Vector3Subtract(target, Vector3Scale((Vector3){ normal.x, 0.0f, normal.z }, distance * (low ? style->lowLead : style->lead)));
     }
+    if (task->type == TASK_GATE && pilot->style >= QUICK_STYLES && mission->current + 1 < mission->taskCount) {
+        // Cut the corner of the route inside the gate, for those that turn wide.
+        Vector3 next = mission->targets[mission->current + 1], before = mission->current > 0 ? mission->targets[mission->current - 1] : mission->start;
+        Vector3 arriving = Vector3Normalize((Vector3){ target.x - before.x, 0.0f, target.z - before.z }), leaving = Vector3Normalize((Vector3){ next.x - target.x, 0.0f, next.z - target.z });
+        target = Vector3Add(target, Vector3Scale(Vector3Normalize(Vector3Subtract(leaving, arriving)), task->radius * 0.65f));
+    }
     PilotInput input = FlyTo(flight, world, target, mission->level->ceiling > 0.0f ? 35.0f : 28.0f, low ? 0.6f : 1.5f);
+    if (task->type == TASK_RING && (fast || spec->mass < 50000.0f)) {
+        // The arc that ends at the ring and square to it, whatever the speed.
+        Vector3 center = mission->targets[mission->current], normal = GetRingNormal(task);
+        float cx = center.x - flight->position.x, cz = center.z - flight->position.z, reach = sqrtf(cx * cx + cz * cz);
+        if (normal.x * cx + normal.z * cz < 0.0f) normal = Vector3Negate(normal);
+        float off = SteerTo(flight, cx, cz), last = WrapAngle(SteerTo(flight, normal.x, normal.z) - off);
+        float pull = flight->airspeed * flight->airspeed / fmaxf(reach, 200.0f) * (4.0f * off - 2.0f * last) * style->haste;
+        if (fabsf(off) < 0.9f && fabsf(last) < 0.9f) input.roll = ClampF(atanf(pull / GRAVITY) / (spec->maxBank * DEG2RAD), -1.0f, 1.0f);
+    }
     // Slow down until the turning circle reaches the target. If it is still
     // out of reach, fly straight on to gain room first.
     float dx = mission->targets[mission->current].x - flight->position.x, dz = mission->targets[mission->current].z - flight->position.z;
     float distance = sqrtf(dx * dx + dz * dz);
     float error = fabsf(SteerTo(flight, dx, dz));
-    float grip = GRAVITY * tanf(spec->maxBank * DEG2RAD) * (low ? style->lowGrip : style->grip);
-    float slowest = GetStallSpeed(spec, false) * 1.65f;
-    float cruise = fminf(spec->maxSpeed * 0.96f, 210.0f);
+    float grip = GRAVITY * tanf(spec->maxBank * DEG2RAD) * (low ? style->lowGrip : style->grip), fullGrip = grip;
+    // The same turn would miss it again, so each new attempt is slower.
+    grip /= 1.0f + 0.6f * (float)pilot->missed;
+    float slowest = GetStallSpeed(spec, false) * thin * 1.65f;
+    // High in the sky there is room for all the speed.
+    if (open) grip *= 0.6f;
+    float cruise = fmaxf(fminf(spec->maxSpeed * 0.96f, open ? 300.0f : 210.0f) * style->pace, slowest);
     if (mission->current + 1 < mission->taskCount) {
         // Arrive slow enough for the turn that comes after this target.
         Vector3 here = mission->targets[mission->current], next = mission->targets[mission->current + 1];
         float turn = fabsf(WrapAngle(atan2f(next.x - here.x, here.z - next.z) - atan2f(dx, -dz)));
         float leg = sqrtf((next.x - here.x) * (next.x - here.x) + (next.z - here.z) * (next.z - here.z));
         float after = sqrtf(grip * leg / (2.0f * sinf(ClampF(turn, 0.05f, PI * 0.5f))));
+        if (open) {
+            // The same for the next climb or dive.
+            // Over the top of a hill, only the weight and one g more pull it down.
+            float bend = atan2f(next.y - here.y, leg) - atan2f(here.y - flight->position.y, distance);
+            float pull = bend < 0.0f ? 1.3f : spec->maxG * 0.30f;
+            after = fminf(after, sqrtf(pull * GRAVITY * leg / (2.0f * sinf(ClampF(fabsf(bend), 0.05f, PI * 0.5f)))));
+        }
         cruise = fminf(cruise, sqrtf(fmaxf(after, slowest) * fmaxf(after, slowest) + 2.0f * 2.0f * distance));
     }
     if (error > 0.12f) cruise = ClampF(sqrtf(grip * distance / (2.0f * sinf(fminf(error, PI * 0.5f)))), slowest, cruise);
-    float radius = flight->airspeed * flight->airspeed / grip;
-    if (pilot->phase == 0 && error > 1.0f && distance < radius * 1.9f) pilot->phase = 1;
+    if (open) {
+        // The nose comes down slowly, so a dive that has just begun needs time more than speed.
+        float bend = atan2f(mission->targets[mission->current].y - flight->position.y, distance) - atan2f(flight->velocity.y, GetGroundSpeed(flight));
+        if (bend < -0.12f) cruise = ClampF(sqrtf(1.3f * GRAVITY * distance / (2.0f * sinf(fminf(-bend, PI * 0.5f)))), fminf(slowest * 1.2f, cruise), cruise);
+    }
+    float radius = flight->airspeed * flight->airspeed / fullGrip;
+    if (pilot->phase == 0 && error > 1.0f && distance < radius * 1.9f) {
+        pilot->phase = 1;
+        pilot->missed++;
+    }
     if (pilot->phase == 1 && distance > radius * 3.2f) pilot->phase = 0;
     if (pilot->phase == 1) {
         input.roll = 0.0f;

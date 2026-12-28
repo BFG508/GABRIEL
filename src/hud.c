@@ -63,7 +63,8 @@ static void DrawTape(Rectangle area, float value, float minor, int majorEvery, f
     }
     Rectangle box = { side < 0.0f ? edge - 76.0f : edge + 4.0f, middle - 16.0f, 72.0f, 32.0f };
     FillRound(box, 7.0f, alert ? COLOR_RED : WithAlpha(COLOR_INK, 0.92f));
-    DrawLabel(TextFormat("%d", (int)roundf(value)), box.x + box.width * 0.5f, box.y + 5.0f, 22.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_CENTER);
+    float size = fabsf(value) < 9999.5f ? 22.0f : 18.0f;     // Five digits need the whole box.
+    DrawLabel(TextFormat("%d", (int)roundf(value)), box.x + box.width * 0.5f, middle - size * 0.5f, size, COLOR_IVORY, WEIGHT_BOLD, ALIGN_CENTER);
 }
 
 static void DrawHeading(float centerX, float y, float heading, float bearing, bool hasTarget) {
@@ -124,7 +125,7 @@ static float DrawChip(float x, float y, const char *text, bool lit, Color color)
 }
 
 static void DrawPower(float x, float y, float height, const Flight *flight) {
-    float low = flight->assisted && IsHelicopter(flight->id) ? -0.25f : 0.0f;
+    float low = flight->assisted && CanHover(flight->id) ? -0.25f : 0.0f;
     float wanted = Saturate((flight->throttle - low) / (1.0f - low)), actual = Saturate(flight->power);
     FillRound((Rectangle){ x, y, 10.0f, height }, 5.0f, WithAlpha(COLOR_INK, 0.6f));
     FillRound((Rectangle){ x + 2.0f, y + 2.0f + (height - 4.0f) * (1.0f - actual), 6.0f, (height - 4.0f) * actual }, 3.0f, flight->engineFailed ? COLOR_RED : COLOR_ACCENT);
@@ -136,6 +137,7 @@ static void DrawPower(float x, float y, float height, const Flight *flight) {
 
 static bool GetTarget(const Mission *mission, Vector3 *target) {
     if (mission->current >= mission->taskCount || mission->state == MISSION_WON || mission->state == MISSION_LOST) return false;
+    if (!HasTarget(&mission->level->tasks[mission->current])) return false;
     *target = mission->targets[mission->current];
     return true;
 }
@@ -181,7 +183,7 @@ static void DrawMinimap(const HudView *view, Vector2 center, float radius) {
     bool hasTarget = GetTarget(mission, &target);
     float distance = hasTarget ? Vector2Distance((Vector2){ target.x, target.z }, (Vector2){ flight->position.x, flight->position.z }) : 0.0f;
     static float range = 2500.0f;       // Zooms to keep the target in sight.
-    float wanted = ClampF(distance * 1.35f, 900.0f, 7000.0f);
+    float wanted = hasTarget ? ClampF(distance * 1.35f, 900.0f, 7000.0f) : 5000.0f;
     range = Damp(range, wanted, 1.8f, frameTime);
     float zoom = radius / range, c = cosf(-flight->heading), s = sinf(-flight->heading);
     FillDot(center, radius + 2.0f, WithAlpha(COLOR_INK, 0.62f));
@@ -236,7 +238,7 @@ static void DrawWarning(const HudView *view, float y) {
     const char *text = NULL;
     Color color = COLOR_RED;
     float height = flight->position.y - fmaxf(GetTerrainHeight(view->world, flight->position.x, flight->position.z), view->world->waterLevel);
-    if (!IsHelicopter(flight->id) && !flight->onGround && flight->stall > 0.25f) text = "STALL";
+    if (!CanHover(flight->id) && !flight->onGround && flight->stall > 0.25f) text = "STALL";
     else if (view->mission->exposed) text = "RADAR CONTACT";
     else if (IsTerrainAhead(flight, view->world)) text = "PULL UP";
     else if (level->ceiling > 0.0f && height > level->ceiling * 0.82f) { text = "TOO HIGH"; color = COLOR_GOLD; }
@@ -311,7 +313,7 @@ void DrawHud(const HudView *view) {
         middleY = fminf(middleY, area.y + room - tape * 0.5f);
     }
     float speed = ConvertSpeed(flight->airspeed, units), altitude = ConvertAltitude(flight->altitude, units);
-    bool slow = !IsHelicopter(flight->id) && !flight->onGround && flight->stall > 0.1f;
+    bool slow = !CanHover(flight->id) && !flight->onGround && flight->stall > 0.1f;
     DrawTape((Rectangle){ centerX - spread - 70.0f, middleY - tape * 0.5f, 70.0f, tape }, speed, 10.0f, 5, 0.75f, -1.0f, "Speed", units == UNITS_AVIATION ? "kt" : "km/h", "Power", TextFormat("%d %%", (int)roundf(Saturate(flight->power) * 100.0f)), slow);
     // Below 300 m the height over the ground matters more than the altitude.
     bool low = flight->heightAboveGround < 300.0f && !flight->onGround;
@@ -332,7 +334,7 @@ void DrawHud(const HudView *view) {
     int count = 0;
     if (!view->touch && flight->spec->retractableGear) { chips[count] = "GEAR"; lit[count] = flight->gearDown; colors[count++] = COLOR_GREEN; }
     if (!view->touch && flight->spec->hasFlaps) { chips[count] = "FLAPS"; lit[count] = flight->flapsDown; colors[count++] = COLOR_SKY; }
-    if (!view->touch && !IsHelicopter(flight->id)) { chips[count] = "BRAKE"; lit[count] = flight->onGround && flight->brakesOn; colors[count++] = COLOR_GOLD; }
+    if (!view->touch && !CanHover(flight->id)) { chips[count] = "BRAKE"; lit[count] = flight->onGround && flight->brakesOn; colors[count++] = COLOR_GOLD; }
     float total = -6.0f;
     for (int i = 0; i < count; i++) total += MeasureLabel(chips[i], 13.0f, WEIGHT_BOLD) + 24.0f;
     float at = centerX - total * 0.5f;

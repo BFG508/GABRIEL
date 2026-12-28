@@ -1,11 +1,14 @@
 #include "mission.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #define DETECTION_TIME 3.0f     // Seconds in sight before the radar locks on.
 #define HOVER_TIME 5.0f
 #define STOP_TIME 1.2f
 #define CLIP_PENALTY 3.0f
+#define FOLLOW_TIME 8.0f
+#define MOOR_TIME 3.0f
 
 static float SurfaceHeight(const World *world, float x, float z) {
     return fmaxf(GetTerrainHeight(world, x, z), world->waterLevel);
@@ -16,14 +19,20 @@ static bool IsLandable(ObjectType type) {
            type == OBJECT_FRIGATE || type == OBJECT_HOSPITAL;
 }
 
-static int FindLandingPlace(const World *world, float x, float z) {
+static bool FitsTask(TaskType task, ObjectType type) {
+    if (task == TASK_MOOR) return type == OBJECT_MAST;
+    if (task == TASK_FOLLOW) return type == OBJECT_AIRPLANE;
+    return IsLandable(type);
+}
+
+static int FindPlace(const World *world, TaskType task, float x, float z) {
     int best = -1;
     float bestDistance = 1.0e12f;
     for (int i = 0; i < world->objectCount; i++) {
         const WorldObject *object = &world->objects[i];
         float dx = object->x - x, dz = object->z - z;
         float distance = dx * dx + dz * dz;
-        if (IsLandable(object->type) && distance < bestDistance) {
+        if (FitsTask(task, object->type) && distance < bestDistance) {
             best = i;
             bestDistance = distance;
         }
@@ -32,6 +41,9 @@ static int FindLandingPlace(const World *world, float x, float z) {
 }
 
 static Vector3 LandingPoint(const WorldObject *object) {
+    if (object->type == OBJECT_MAST) return ObjectToWorld(object, (Vector3){ 0.0f, MAST_HEIGHT, 0.0f });
+    // Below the wake of the airplane ahead, and with room to see all of it.
+    if (object->type == OBJECT_AIRPLANE) return ObjectToWorld(object, (Vector3){ 0.0f, -14.0f, 95.0f });
     // The helipad of the frigate is at its stern.
     Vector3 local = { 0.0f, GetDeckHeight(object->type), object->type == OBJECT_FRIGATE ? 48.0f : 0.0f };
     return ObjectToWorld(object, local);
@@ -42,8 +54,8 @@ static void PlaceTargets(Mission *mission, const World *world) {
     for (int i = 0; i < mission->taskCount; i++) {
         const Task *task = &level->tasks[i];
         mission->targetObjects[i] = -1;
-        if (task->type == TASK_LAND) {
-            int object = FindLandingPlace(world, task->x, task->z);
+        if (task->type == TASK_LAND || task->type == TASK_TOUCH || task->type == TASK_FOLLOW || task->type == TASK_MOOR) {
+            int object = FindPlace(world, task->type, task->x, task->z);
             mission->targetObjects[i] = object;
             if (object >= 0) mission->targets[i] = LandingPoint(&world->objects[object]);
             continue;
@@ -57,9 +69,7 @@ void RestartMission(Mission *mission, World *world, Flight *flight, AircraftId a
     const LevelDef *level = mission->level;
     int index = mission->levelIndex;
     *mission = (Mission){ .level = level, .levelIndex = index, .state = MISSION_READY, .taskCount = GetTaskCount(level) };
-    world->time = 0.0f;
-    for (int i = 0; i < world->objectCount; i++) world->objects[i].travel = 0.0f;
-    UpdateWorld(world, 0.0f);
+    ResetObjects(world);
     PlaceTargets(mission, world);
 
     float x = level->startX + GetLevelPathOffset(level, level->startZ);
@@ -72,8 +82,9 @@ void RestartMission(Mission *mission, World *world, Flight *flight, AircraftId a
         float ahead = GetMapPathCenter(level->map, level->startZ - 200.0f) - GetMapPathCenter(level->map, level->startZ);
         yaw = -atan2f(ahead, 200.0f) * RAD2DEG;
     }
-    StartFlight(flight, world, aircraft, (Vector3){ x, y, level->startZ }, yaw, spec->cruiseSpeed * 0.9f, onGround, assisted);
+    StartFlight(flight, world, aircraft, (Vector3){ x, y, level->startZ }, yaw, spec->cruiseSpeed * 0.9f * GetThinAir(y), onGround, assisted);
     flight->aerobatic = level->aerobatic;
+    flight->ditching = level->ditching;
     if (level->engineFailure) {
         flight->engineFailed = true;
         flight->throttle = flight->power = 0.0f;
@@ -96,6 +107,10 @@ Vector3 GetRingNormal(const Task *task) {
     float yaw = task->yaw * DEG2RAD, pitch = task->pitch * DEG2RAD;
     return (Vector3){ -sinf(yaw) * cosf(pitch), sinf(pitch), -cosf(yaw) * cosf(pitch) };
 }
+
+bool HasTarget(const Task *task) { return task->type != TASK_CLIMB && task->type != TASK_SPEED; }
+
+Vector3 GetNose(const Flight *flight) { return Vector3Add(flight->position, Vector3Scale(GetForward(flight), flight->spec->length * 0.5f)); }
 
 static void CompleteTask(Mission *mission) {
     mission->events |= EVENT_TASK_DONE;
@@ -164,6 +179,12 @@ static bool IsSeen(const Mission *mission, const Flight *flight) {
     return false;
 }
 
+// Fills up while the pilot does it right, and goes down at half the speed.
+static void Hold(Mission *mission, bool right, float seconds, float dt) {
+    mission->hold = Saturate(mission->hold + (right ? dt : -dt * 0.5f) / seconds);
+    if (mission->hold >= 1.0f) CompleteTask(mission);
+}
+
 static void StepTask(Mission *mission, const Flight *flight, float dt) {
     const Task *task = &mission->level->tasks[mission->current];
     Vector3 target = mission->targets[mission->current];
@@ -184,8 +205,34 @@ static void StepTask(Mission *mission, const Flight *flight, float dt) {
             float height = flight->position.y - (target.y - task->height);
             bool steady = dx * dx + dz * dz < task->radius * task->radius && height > 2.0f && height < 32.0f &&
                           Vector3Length(flight->velocity) < 3.5f;
-            mission->hold = Saturate(mission->hold + (steady ? dt : -dt * 0.5f) / HOVER_TIME);
+            Hold(mission, steady, HOVER_TIME, dt);
+        } break;
+        case TASK_CLIMB:
+            mission->hold = Saturate(flight->altitude / task->height);
             if (mission->hold >= 1.0f) CompleteTask(mission);
+            break;
+        case TASK_SPEED:
+            mission->hold = Saturate(flight->airspeed / task->speed);
+            if (mission->hold >= 1.0f) CompleteTask(mission);
+            break;
+        case TASK_DROP: {
+            float dx = flight->position.x - target.x, dz = flight->position.z - target.z;
+            if (dx * dx + dz * dz < task->radius * task->radius && flight->position.y < target.y) CompleteTask(mission);
+        } break;
+        case TASK_TOUCH:
+            if (flight->onGround && flight->ground.object == mission->targetObjects[mission->current]) CompleteTask(mission);
+            break;
+        case TASK_DITCH: {
+            bool stopped = flight->onGround && flight->ground.surface == SURFACE_WATER && GetGroundSpeed(flight) < 1.5f;
+            mission->hold = stopped ? mission->hold + dt / STOP_TIME : 0.0f;
+            if (mission->hold >= 1.0f) CompleteTask(mission);
+        } break;
+        case TASK_FOLLOW: Hold(mission, Vector3Distance(flight->position, target) < task->radius, FOLLOW_TIME, dt); break;
+        case TASK_MOOR: {
+            Vector3 nose = GetNose(flight);
+            float dx = nose.x - target.x, dz = nose.z - target.z;
+            bool near = dx * dx + dz * dz < task->radius * task->radius && fabsf(nose.y - target.y) < 10.0f;
+            Hold(mission, near && Vector3Length(flight->velocity) < 3.0f, MOOR_TIME, dt);
         } break;
         case TASK_NONE: default: break;
     }
@@ -234,8 +281,12 @@ void StepMission(Mission *mission, World *world, Flight *flight, PilotInput inpu
         Lose(mission, "The Radar Found You");
         return;
     }
+    int task = mission->current;
     StepTask(mission, flight, dt);
     mission->lastPosition = flight->position;
+    if (mission->current == task) return;
+    if (mission->level->tasks[task].type == TASK_DROP) DropLoad(world, flight->position, flight->velocity);
+    if (mission->level->tasks[task].type == TASK_HOVER && mission->targetObjects[task] >= 0) world->objects[mission->targetObjects[task]].over = true;
 }
 
 float GetMissionTime(const Mission *mission) { return mission->time + mission->penalty; }
@@ -257,12 +308,27 @@ const char *GetTaskText(const Mission *mission) {
     switch (mission->level->tasks[mission->current].type) {
         case TASK_RING: return TextFormat("Fly Through Ring %d of %d", mission->current + 1, mission->taskCount);
         case TASK_GATE: return TextFormat("Follow the Route: %d of %d", mission->current + 1, mission->taskCount);
-        case TASK_HOVER: return "Hover Over the Climber";
+        case TASK_HOVER: return TextFormat("Hover Over the %s", mission->level->load != NULL ? mission->level->load : "Climber");
+        case TASK_CLIMB: return TextFormat("Climb to %d m", (int)mission->level->tasks[mission->current].height);
+        case TASK_SPEED: return TextFormat("Fly at %d km/h", (int)ceilf(mission->level->tasks[mission->current].speed * 3.6f));
+        case TASK_DROP: return TextFormat("Fly Low and Drop the %s: %d of %d", mission->level->load != NULL ? mission->level->load : "Parcel", mission->current + 1, mission->taskCount);
+        case TASK_TOUCH: return TextFormat("Touch the Runway and Go: %d of %d", mission->current + 1, mission->taskCount);
+        case TASK_DITCH: return "Come Down on the Water";
+        case TASK_FOLLOW: return "Stay Close Behind It";
+        case TASK_MOOR: return "Hold the Nose at the Mast";
         case TASK_LAND: {
             switch (mission->level->kind) {
-                case KIND_DELIVERY: return TextFormat("Deliver Parcel %d of %d", mission->current + 1, mission->taskCount);
-                case KIND_RESCUE: return "Land at the Hospital";
-                case KIND_RINGS: case KIND_LANDING: case KIND_RESTRICTED: case KIND_FINAL: default: return "Land and Stop";
+                case KIND_DELIVERY: {
+                    int parcels = 0, number = 0;
+                    for (int i = 0; i < mission->taskCount; i++) {
+                        if (mission->level->tasks[i].type != TASK_LAND) continue;
+                        parcels++;
+                        if (i <= mission->current) number++;
+                    }
+                    return parcels > 1 ? TextFormat("Deliver Parcel %d of %d", number, parcels) : "Deliver the Load";
+                }
+                case KIND_RESCUE: return "Land With the Survivors";
+                case KIND_RINGS: case KIND_LANDING: case KIND_RESTRICTED: case KIND_SPEED: case KIND_ALTITUDE: case KIND_TAKEOFF: case KIND_FORMATION: case KIND_FINAL: default: return "Land and Stop";
             }
         }
         case TASK_NONE: default: return "";

@@ -35,9 +35,19 @@ updates=$(grep -c 'package-ecosystem:' .github/dependabot.yml)
 zeros=$(grep -cE '^ *open-pull-requests-limit: 0$' .github/dependabot.yml || true)
 [ "$updates" -eq "$zeros" ] || report "Dependabot could create branches" "$updates kinds of updates, $zeros with a limit of 0"
 
+# The name of a mission file says its place in the game and its key: 01_flight-training.h
+place=0
+while read -r name; do
+  place=$((place + 1))
+  key=$(sed -n 's/.*\.key = "\([^"]*\)".*/\1/p' "levels/$name")
+  [ "$name" = "$(printf '%02d' "$place")_$key.h" ] || report "A mission file does not match its place or its key" "$name is number $place, with the key $key"
+done < <(sed -n 's/^#include "\(.*\)"$/\1/p' levels/all.h)
+
 for name in .github/assets/social-preview.png brand/logo.svg LICENSE licenses/raylib.txt; do
   [ -s "$name" ] || report "A file is missing" "$name"
 done
+
+grep -qE '^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$' VERSION || report "VERSION must be a number such as 2.1.0" "$(cat VERSION 2>&1 || true)"
 
 report "Spaces at the end of a line, or conflict marks" \
   "$(git diff --check "$(git hash-object -t tree --stdin < /dev/null)" -- . ':(exclude)licenses' || true)"

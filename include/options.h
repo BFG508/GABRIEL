@@ -17,4 +17,8 @@ int FindOption(const int *options, int count, int value);      // 0 when it is n
 // ones not measured yet. Returns false while it needs one more, left in `quality`.
 bool ChooseQuality(const float *seconds, float period, int *quality);
 
+// Whether painting fewer pixels made the frames cheaper. On many phones and in every
+// emulator the processor is the slow part, and then a blurred image wins nothing.
+bool DidPixelsHelp(float workBefore, float shareBefore, float workNow, float shareNow);
+
 #endif

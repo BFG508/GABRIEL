@@ -151,7 +151,7 @@ static bool AnyPadUse(void) {
 }
 
 static bool AnyKeyUse(void) {
-    static const int keys[] = { KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_F, KEY_G, KEY_B, KEY_C, KEY_R, KEY_H, KEY_P, KEY_SPACE, KEY_LEFT_SHIFT, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_BACKSPACE, KEY_TAB };
+    static const int keys[] = { KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_F, KEY_G, KEY_B, KEY_C, KEY_R, KEY_H, KEY_P, KEY_SPACE, KEY_LEFT_SHIFT, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_BACKSPACE, KEY_TAB, KEY_PAGE_UP, KEY_PAGE_DOWN };
     for (int i = 0; i < COUNT_OF(keys); i++) if (IsKeyDown(keys[i])) return true;
     return false;
 }
@@ -198,6 +198,7 @@ MenuInput GetMenuInput(float dt) {
     input.released = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
     input.down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
     input.wheel = GetMouseWheelMove();
+    input.page = (IsKeyPressed(KEY_E) || IsKeyPressed(KEY_PAGE_DOWN) || PadPressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_1)) - (IsKeyPressed(KEY_Q) || IsKeyPressed(KEY_PAGE_UP) || PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_1));
     input.turn = (Vector2){ (float)(IsKeyDown(KEY_D) - IsKeyDown(KEY_A)) + PadAxis(GAMEPAD_AXIS_RIGHT_X), (float)(IsKeyDown(KEY_S) - IsKeyDown(KEY_W)) + PadAxis(GAMEPAD_AXIS_RIGHT_Y) };
     input.zoom = ((float)(IsKeyDown(KEY_E) - IsKeyDown(KEY_Q)) + PadTrigger(GAMEPAD_AXIS_RIGHT_TRIGGER, GAMEPAD_BUTTON_RIGHT_TRIGGER_2) - PadTrigger(GAMEPAD_AXIS_LEFT_TRIGGER, GAMEPAD_BUTTON_LEFT_TRIGGER_2)) * 1.6f * dt;
     // Two fingers: what grows between them grows on the screen.

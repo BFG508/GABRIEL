@@ -11,6 +11,7 @@
 #define MAX_WORLD_OBJECTS 64
 #define NO_WATER (-1000.0f)
 #define TREE_CELL 26.0f
+#define MAST_HEIGHT 54.0f       // From the ground to the ring that holds the nose.
 
 typedef enum MapId { MAP_VALLEY, MAP_ISLANDS, MAP_CANYON, MAP_ALPS, MAP_COUNT } MapId;
 
@@ -25,16 +26,22 @@ typedef enum ObjectType {
     OBJECT_HOSPITAL,    // rooftop helipad
     OBJECT_TOWER, OBJECT_HANGAR, OBJECT_WINDSOCK, OBJECT_RADAR, OBJECT_HOUSE,
     OBJECT_CLIMBER,     // a person waiting for rescue
+    OBJECT_RAFT,        // the same at sea
+    OBJECT_FIRE,        // burning ground
+    OBJECT_MAST,        // where an airship ties its nose
+    OBJECT_AIRPLANE,    // another aircraft in the air, at `height`. With a `length`, it is a tanker with a boom of those meters.
+    OBJECT_PARCEL,      // falls with a parachute. DropLoad() adds it
     OBJECT_TYPE_COUNT
 } ObjectType;
 
-typedef enum Motion { MOTION_NONE, MOTION_STRAIGHT, MOTION_CIRCLE } Motion;
+typedef enum Motion { MOTION_NONE, MOTION_STRAIGHT, MOTION_CIRCLE, MOTION_FALL } Motion;
 
 typedef struct WorldObject {
     ObjectType type;
     float x, z;                 // Where the object starts, in meters.
     float yaw;                  // Degrees. 0 faces -Z, positive turns left.
     float length, width;
+    float height;               // Above the sea. Only for what flies.
     Motion motion;
     float speed;                // m/s. On circles, a negative value turns the other way.
     float speedGain;            // m/s gained every second, up to twice the initial speed.
@@ -44,6 +51,7 @@ typedef struct WorldObject {
     Vector3 velocity;
     float heading;              // Current yaw in radians.
     float travel;               // Distance sailed so far.
+    bool over;                  // The fire is out, or the person is safe.
 } WorldObject;
 
 typedef struct Weather {
@@ -61,6 +69,7 @@ typedef struct World {
     float *heights;             // (TERRAIN_CELLS + 1) squared
     WorldObject objects[MAX_WORLD_OBJECTS];
     int objectCount;
+    bool traffic;               // Something else flies here.
     float time;
 } World;
 
@@ -78,6 +87,10 @@ bool InitWorld(World *world, MapId map, TimeOfDay timeOfDay, Weather weather,
                const WorldObject *extraObjects, int extraCount);
 void FreeWorld(World *world);
 void UpdateWorld(World *world, float dt);
+// Puts every object back where it started.
+void ResetObjects(World *world);
+// Water puts out the fires below. Anything else goes down with a parachute.
+void DropLoad(World *world, Vector3 position, Vector3 velocity);
 
 const char *GetMapName(MapId map);
 // Center line (x) of the valley, canyon or pass at a given z. Levels use it to

@@ -1,0 +1,11 @@
+{
+    .key = "the-long-way-home", .name = "The Long Way Home", .kind = KIND_FORMATION, .difficulty = 4,
+    .briefing = "Follow the Pass Through the Mountains and Tie the Airship to Its Mast Before Night.",
+    .map = MAP_ALPS, .timeOfDay = TIME_SUNSET,
+    .startX = 650.0f, .startHeight = 260.0f, .startZ = 3300.0f,
+    .allowed = ALLOW(AIRCRAFT_HINDENBURG), .recommended = AIRCRAFT_HINDENBURG,
+    .corridor = 350.0f,
+    .medals = { 185.0f, 240.0f, 345.0f },
+    .objects = { { .type = OBJECT_MAST, .x = -276.0f, .z = -1500.0f }, { .type = OBJECT_WINDSOCK, .x = -196.0f, .z = -1440.0f } },
+    .tasks = { GATE(578.0f, 240.0f, 2300.0f), GATE(292.0f, 230.0f, 1200.0f), GATE(-250.0f, 220.0f, 0.0f), MOOR(-276.0f, -1500.0f) },
+},

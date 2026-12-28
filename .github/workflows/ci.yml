@@ -27,7 +27,7 @@ jobs:
   # Someone who builds the game on their own Linux computer.
   linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,11 +40,11 @@ jobs:
       - run: make -j4
       - run: make test
 
-  # The four files, built like a release. The APK gets a key that lasts only
-  # for this run, so it is not offered as a download.
+  # The eight files, built like a release. The APKs get a key that lasts only
+  # for this run, so they are not offered as a download.
   release-files:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +53,7 @@ jobs:
       - name: Run the tests
         shell: bash
         run: C:/raylib/w64devkit/bin/make -j4 test
-      - name: Build the four files
+      - name: Build the eight files
         shell: bash
         run: C:/raylib/w64devkit/bin/make -j4 release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -63,5 +63,8 @@ jobs:
             dist/GABRIEL.exe
             dist/GABRIEL.x86_64
             dist/GABRIEL.aarch64
+            dist/GABRIEL-Historical.exe
+            dist/GABRIEL-Historical.x86_64
+            dist/GABRIEL-Historical.aarch64
           if-no-files-found: error
           retention-days: 14

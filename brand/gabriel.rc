@@ -1,8 +1,12 @@
+// The Makefile gives the numbers, which are in the file VERSION.
+#define QUOTE(text) #text
+#define TEXT_OF(text) QUOTE(text)
+
 GLFW_ICON ICON "brand/gabriel.ico"
 
 1 VERSIONINFO
-FILEVERSION 2,0,0,0
-PRODUCTVERSION 2,0,0,0
+FILEVERSION GAME_NUMBERS
+PRODUCTVERSION GAME_NUMBERS
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -10,8 +14,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "GABRIEL"
       VALUE "ProductName", "GABRIEL"
-      VALUE "FileVersion", "2.0"
-      VALUE "ProductVersion", "2.0"
+      VALUE "FileVersion", TEXT_OF(GAME_VERSION)
+      VALUE "ProductVersion", TEXT_OF(GAME_VERSION)
     END
   END
   BLOCK "VarFileInfo"

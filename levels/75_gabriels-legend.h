@@ -1,0 +1,15 @@
+{
+    .key = "gabriels-legend", .name = "Gabriel's Legend", .kind = KIND_FINAL, .difficulty = 5,
+    .briefing = "Off the Deck, Past the Speed of Sound, Up to 6000 m, Down to the Sea and Home.",
+    .map = MAP_ISLANDS, .timeOfDay = TIME_SUNSET,
+    .weather = { .wind = { 3.0f, 0.0f, 2.0f }, .gusts = 2.0f, .turbulence = 0.1f },
+    .startX = 0.0f, .startZ = 9630.0f,
+    .allowed = ALLOW_FIGHTERS, .recommended = AIRCRAFT_TYPHOON,
+    .medals = { 350.0f, 460.0f, 660.0f },
+    .objects = { { .type = OBJECT_CARRIER, .x = 0.0f, .z = 9500.0f, .motion = MOTION_STRAIGHT, .speed = 6.0f } },
+    .tasks = {
+        RING(0.0f, 220.0f, 7000.0f, 80.0f, 0.0f), CLIMB(1500.0f, 6000.0f, -4000.0f), SPEED(1500.0f, -9000.0f, 334.0f),
+        RING(-1800.0f, 3800.0f, -4500.0f, 220.0f, 0.0f), RING(-2000.0f, 1500.0f, 200.0f, 190.0f, 0.0f), RING(-1500.0f, 420.0f, 5200.0f, 165.0f, -10.0f),
+        GATE(-600.0f, 280.0f, 12800.0f), LAND(0.0f, 9500.0f),
+    },
+},

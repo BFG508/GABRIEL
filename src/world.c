@@ -176,8 +176,9 @@ static Vector2 GetFootprint(const WorldObject *object) {
         case OBJECT_HANGAR: return (Vector2){ 45.0f, 45.0f };
         case OBJECT_TOWER: case OBJECT_RADAR: return (Vector2){ 25.0f, 25.0f };
         case OBJECT_HOUSE: return (Vector2){ 14.0f, 14.0f };
+        case OBJECT_MAST: return (Vector2){ 90.0f, 90.0f };
         case OBJECT_CARRIER: case OBJECT_FRIGATE: case OBJECT_WINDSOCK: case OBJECT_CLIMBER:
-        case OBJECT_TYPE_COUNT: default: return (Vector2){ 0.0f, 0.0f };
+        case OBJECT_RAFT: case OBJECT_FIRE: case OBJECT_AIRPLANE: case OBJECT_PARCEL: case OBJECT_TYPE_COUNT: default: return (Vector2){ 0.0f, 0.0f };
     }
 }
 
@@ -253,8 +254,13 @@ bool InitWorld(World *world, MapId map, TimeOfDay timeOfDay, Weather weather,
         for (int i = 0; i < world->objectCount; i++) {
             WorldObject *object = &world->objects[i];
             if ((object->type == OBJECT_RUNWAY) != (pass == 0)) continue;
-            if (IsShip(object->type)) {
+            if (IsShip(object->type) || object->type == OBJECT_RAFT) {
                 object->position.y = fmaxf(world->waterLevel, 0.0f);
+                continue;
+            }
+            if (object->type == OBJECT_AIRPLANE) {
+                object->position.y = object->height;
+                world->traffic = true;
                 continue;
             }
             object->position.y = GetTerrainHeight(world, object->x, object->z);
@@ -271,11 +277,46 @@ void FreeWorld(World *world) {
     *world = (World){ 0 };
 }
 
+void ResetObjects(World *world) {
+    while (world->objectCount > 0 && world->objects[world->objectCount - 1].type == OBJECT_PARCEL) world->objectCount--;
+    for (int i = 0; i < world->objectCount; i++) {
+        world->objects[i].travel = 0.0f;
+        world->objects[i].over = false;
+    }
+    world->time = 0.0f;
+    UpdateWorld(world, 0.0f);
+}
+
+void DropLoad(World *world, Vector3 position, Vector3 velocity) {
+    bool water = false;
+    for (int i = 0; i < world->objectCount; i++) {
+        WorldObject *object = &world->objects[i];
+        if (object->type != OBJECT_FIRE || Vector3Distance(object->position, position) > 200.0f) continue;
+        object->over = water = true;
+    }
+    if (water || world->objectCount >= MAX_WORLD_OBJECTS) return;
+    position.y -= 3.0f;
+    world->objects[world->objectCount++] = (WorldObject){ .type = OBJECT_PARCEL, .motion = MOTION_FALL, .position = position, .velocity = velocity };
+}
+
+static void Fall(const World *world, WorldObject *parcel, float dt) {
+    // The parachute stops it soon, and then it goes down with the wind.
+    Vector3 wanted = { world->weather.wind.x, -7.0f, world->weather.wind.z };
+    parcel->velocity = Vector3Lerp(wanted, parcel->velocity, expf(-1.6f * dt));
+    parcel->position = Vector3Add(parcel->position, Vector3Scale(parcel->velocity, dt));
+    float ground = fmaxf(GetTerrainHeight(world, parcel->position.x, parcel->position.z), world->waterLevel);
+    if (parcel->position.y > ground) return;
+    parcel->position.y = ground;
+    parcel->velocity = (Vector3){ 0 };
+    parcel->motion = MOTION_NONE;
+}
+
 void UpdateWorld(World *world, float dt) {
     world->time += dt;
     for (int i = 0; i < world->objectCount; i++) {
         WorldObject *object = &world->objects[i];
         if (object->motion == MOTION_NONE) continue;
+        if (object->motion == MOTION_FALL) { Fall(world, object, dt); continue; }
         float gained = object->speedGain * world->time;
         float speed = fabsf(object->speed) + ClampF(gained, 0.0f, fabsf(object->speed));
         float direction = object->speed < 0.0f ? -1.0f : 1.0f;
@@ -335,7 +376,7 @@ static bool IsOnDeck(const WorldObject *object, Vector3 local) {
         case OBJECT_FRIGATE: return fabsf(local.x) <= 9.5f && local.z >= 30.0f && local.z <= 66.0f;
         case OBJECT_HOSPITAL: return fabsf(local.x) <= 14.0f && fabsf(local.z) <= 14.0f;
         case OBJECT_TOWER: case OBJECT_HANGAR: case OBJECT_WINDSOCK: case OBJECT_RADAR: case OBJECT_HOUSE:
-        case OBJECT_CLIMBER: case OBJECT_TYPE_COUNT: default: return false;
+        case OBJECT_CLIMBER: case OBJECT_RAFT: case OBJECT_FIRE: case OBJECT_MAST: case OBJECT_AIRPLANE: case OBJECT_PARCEL: case OBJECT_TYPE_COUNT: default: return false;
     }
 }
 
@@ -379,6 +420,9 @@ static const ObstacleBox obstacleBoxes[] = {
     { OBJECT_RADAR, { -5.0f, 0.0f, -5.0f }, { 5.0f, 19.0f, 5.0f } },
     { OBJECT_HOUSE, { -6.0f, 0.0f, -5.0f }, { 6.0f, 8.5f, 5.0f } },
     { OBJECT_WINDSOCK, { -0.4f, 0.0f, -0.4f }, { 0.4f, 7.0f, 0.4f } },
+    { OBJECT_MAST, { -4.0f, 0.0f, -4.0f }, { 4.0f, MAST_HEIGHT - 14.0f, 4.0f } },      // The nose rests on the rest of it.
+    { OBJECT_AIRPLANE, { -4.0f, -4.0f, -34.0f }, { 4.0f, 6.0f, 34.0f } },
+    { OBJECT_AIRPLANE, { -29.0f, -2.0f, -8.0f }, { 29.0f, 1.0f, 12.0f } },
 };
 
 static bool SphereHitsBox(Vector3 center, float radius, Vector3 low, Vector3 high) {

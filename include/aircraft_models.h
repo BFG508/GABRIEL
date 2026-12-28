@@ -1,4 +1,4 @@
-// The 3D models of the eight aircraft. Every vertex is generated in C.
+// The 3D models of the aircraft. Every vertex is generated in C.
 #ifndef AIRCRAFT_MODELS_H
 #define AIRCRAFT_MODELS_H
 
@@ -6,12 +6,15 @@
 #include "flight.h"
 #include "meshbuild.h"
 
-#define MAX_MODEL_PARTS 24
+#define MAX_MODEL_PARTS 48
+#define MAX_EXHAUSTS 6
 
 typedef enum PartKind {
     PART_PROPELLER, PART_MAIN_ROTOR, PART_TAIL_ROTOR,
     PART_AILERON_LEFT, PART_AILERON_RIGHT, PART_FLAP, PART_ELEVATOR, PART_RUDDER,
-    PART_GEAR, PART_FLAME, PART_WELL, PART_LAMP
+    PART_GEAR, PART_FLAME, PART_WELL, PART_LAMP,
+    PART_SWEEP,                 // A whole wing that folds back with the speed.
+    PART_NOSE                   // It droops with the gear.
 } PartKind;
 
 typedef struct ModelPart {
@@ -19,6 +22,7 @@ typedef struct ModelPart {
     Mesh mesh;
     Vector3 pivot, axis;
     float travel;               // Largest rotation in degrees.
+    int carrier;                // The number of an earlier part that takes this one along, counted from 1, or 0.
 } ModelPart;
 
 typedef struct AircraftModel {
@@ -26,7 +30,7 @@ typedef struct AircraftModel {
     ModelPart parts[MAX_MODEL_PARTS];
     int partCount;
     Vector3 wheels[3];          // Lowest points of the wheels or skids.
-    Vector3 exhausts[2];
+    Vector3 exhausts[MAX_EXHAUSTS];
     int exhaustCount;
     Vector3 discCenter;         // Spinning propeller or rotor, drawn as a soft disc.
     float discRadius;
@@ -36,6 +40,7 @@ typedef struct AircraftModel {
 typedef struct AircraftPose {
     Matrix transform;
     float gear, flaps, elevator, aileron, rudder, power, rotorAngle;
+    float sweep;                // 0 = wings open, 1 = folded back.
 } AircraftPose;
 
 void StartAircraftModels(void);     // Builds them in the worker, while the game loads other things.

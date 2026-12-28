@@ -4,7 +4,7 @@
     .map = MAP_ISLANDS, .timeOfDay = TIME_NIGHT,
     .weather = { .wind = { 4.0f, 0.0f, 3.0f }, .turbulence = 0.1f },
     .startX = 1200.0f, .startHeight = 320.0f, .startZ = 14600.0f,
-    .allowed = ALLOW_ALL & ~ALLOW(AIRCRAFT_SR71), .recommended = AIRCRAFT_F16,
+    .allowed = FIT_SMALL | ALLOW_FIGHTERS | ALLOW(AIRCRAFT_A320), .recommended = AIRCRAFT_F16,
     .medals = { 60.0f, 115.0f, 200.0f },
     .objects = {
         { .type = OBJECT_CARRIER, .x = 0.0f, .z = 9800.0f, .motion = MOTION_STRAIGHT, .speed = 14.0f },

@@ -37,6 +37,7 @@ typedef struct MenuInput {
     bool pointerVisible;        // False while a gamepad or the keyboard is in use.
     bool pressed, released, down;
     float wheel;
+    int page;                   // -1 or 1 to turn a page: Q and E, Page Up and Page Down, or the bumpers.
     Vector2 turn;               // Turns what is on show: WASD, or the right stick.
     float zoom;                 // Comes nearer if it is positive: E and Q, the triggers, or two fingers.
     bool pinching;
