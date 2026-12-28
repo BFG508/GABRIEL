@@ -8,13 +8,13 @@
 #   make linux      dist/GABRIEL.x86_64, from Windows
 #   make linux-arm  dist/GABRIEL.aarch64, from Windows
 #   make release    every file at once
-#   make deps       downloads raylib 5.5 into third_party/ if it is not installed
+#   make deps       initializes the raylib 5.5 submodule in vendor/raylib
 #   make clean
 #
 # On Windows everything needed comes with the raylib installer (C:/raylib).
 
 RAYLIB_PATH ?= $(patsubst %/src/raylib.h,%,$(firstword $(wildcard \
-    third_party/raylib/src/raylib.h C:/raylib/raylib/src/raylib.h $(HOME)/raylib/src/raylib.h)))
+    vendor/raylib/src/raylib.h third_party/raylib/src/raylib.h C:/raylib/raylib/src/raylib.h $(HOME)/raylib/src/raylib.h)))
 
 ifeq ($(OS),Windows_NT)
     W64DEVKIT ?= C:/raylib/w64devkit/bin
@@ -111,8 +111,7 @@ release: all android
 endif
 
 deps:
-	mkdir -p third_party
-	git clone --depth 1 --branch 5.5 https://github.com/raysan5/raylib third_party/raylib
+	git submodule update --init --depth 1 vendor/raylib
 
 check-raylib:
 	@test -n "$(RAYLIB_PATH)" || { echo "raylib 5.5 was not found. Run 'make deps' or set RAYLIB_PATH."; exit 1; }

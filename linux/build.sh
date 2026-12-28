@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "linux/build.sh: $1" >&2; exit 1; }
 
-RAYLIB="${RAYLIB_PATH:-third_party/raylib}/src"
+RAYLIB="${RAYLIB_PATH:-vendor/raylib}/src"
 [ -f "$RAYLIB/raylib.h" ] || fail "raylib 5.5 not found. Set RAYLIB_PATH."
 TOOLS=third_party/linux
 ARCH="${1:-x86_64}"

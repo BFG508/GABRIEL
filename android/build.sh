@@ -25,7 +25,7 @@ CLANG=$(ls "$NDK"/toolchains/llvm/prebuilt/*/bin/clang "$NDK"/toolchains/llvm/pr
 [ -n "$CLANG" ] || fail "clang not found in $NDK."
 if [ -n "$JAVA_HOME" ]; then JAVA="$(slashes "$JAVA_HOME")/bin/"; else JAVA=""; fi
 "${JAVA}java" -version >/dev/null 2>&1 || fail "JDK not found. Set JAVA_HOME."
-RAYLIB="${RAYLIB_PATH:-third_party/raylib}/src"
+RAYLIB="${RAYLIB_PATH:-vendor/raylib}/src"
 [ -f "$RAYLIB/raylib.h" ] || fail "raylib 5.5 not found. Set RAYLIB_PATH."
 
 OUT=build/android

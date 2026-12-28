@@ -106,7 +106,7 @@ Each mission is one small file in `levels/`. To add your own, copy one, change i
 | Linux on ARM, such as a Raspberry Pi | `GABRIEL.aarch64` | Run `chmod +x GABRIEL.aarch64` once, then open it |
 | Android | `GABRIEL.apk` | Open it on the device and allow the installation |
 
-There is no published release yet, so [build the files](#build) first. They appear in `dist/`.
+Download the four files from [Releases](https://github.com/BFG508/GABRIEL/releases), or [build them](#build) yourself.
 
 ## Compatibility
 
@@ -132,8 +132,6 @@ The interface fits windows from 480 x 270, tall windows, ultrawide monitors, tab
 - **Balanced.** The first time on each device, the game draws its title scene and measures how long it takes. It starts with Low and goes up while there is time left for a flight. It measures again if the graphics card, the size of the screen or its frequency change.
 - **During a flight.** If the frame rate drops, Balanced first lowers the resolution of the scene and then the quality. The interface always keeps the native resolution. The quality goes up again between flights.
 - **1000 frames per second.** This is the frequency of the fastest monitors announced so far. Above the frequency of the screen, the game stops waiting for it.
-
-**Not tested yet:** a real phone, tilt steering, a real gamepad, a screen faster than 60 Hz, a Linux computer with its own graphics card, and any Linux computer with an ARM processor. The Android version has run on emulators with Android 5.0 and 16, the second one also with a virtual gamepad and simulated fingers. The Linux version has run on Ubuntu 22.04 with software graphics.
 
 ## Controls
 
@@ -201,6 +199,7 @@ linux/                             build script for Linux from Windows
 tests/                             tests
 brand/                             logo, its proposals and screenshots
 .github/                           checks, releases, templates and the social preview
+vendor/raylib/                     raylib 5.5 submodule
 vendor/skills/                     writing and interface rules for coding assistants
 ```
 
@@ -208,7 +207,7 @@ vendor/skills/                     writing and interface rules for coding assist
 
 ## Build
 
-The game needs [raylib 5.5](https://github.com/raysan5/raylib/releases) and nothing else. On Windows the raylib installer also brings the compiler, in `C:\raylib\w64devkit\bin`. On Linux install a C compiler, `make` and the X11 development headers, and then run `make deps`.
+The game needs [raylib 5.5](https://github.com/raysan5/raylib/releases) and nothing else. It is a Git submodule in `vendor/raylib`. Run `make deps` (or clone with `--recurse-submodules`) to download it. On Windows the raylib installer also brings the compiler, in `C:\raylib\w64devkit\bin`. On Linux install a C compiler, `make` and the X11 development headers.
 
 ```sh
 make            # The game for this computer
@@ -245,12 +244,8 @@ The first Android build makes a signing key in `android/signing/`, which Git ign
 [AI.md](AI.md) holds the shared rules of the repository. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` load it for each tool. The skills in `vendor/skills` are Git submodules, and the game builds without them. Download them with:
 
 ```sh
-git submodule update --init --depth 1
+git submodule update --init --depth 1 vendor/skills
 ```
-
-## Zoriox Entertainment
-
-Zoriox Entertainment is the fictional studio that makes the game. Its name joins Zeus, Orion and an X. The logo stays on the screen for almost three seconds while the game loads. It is a Z with the bolt of Zeus as its diagonal, and the belt of Orion crosses it as an X. The file is [brand/zoriox.svg](brand/zoriox.svg), and [the sheet of proposals](brand/proposals/zoriox-logo-proposals.png) shows the other six.
 
 ## License
 
