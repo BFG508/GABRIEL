@@ -252,10 +252,6 @@ git submodule update --init --depth 1
 
 Zoriox Entertainment is the fictional studio that makes the game. Its name joins Zeus, Orion and an X. The logo stays on the screen for almost three seconds while the game loads. It is a Z with the bolt of Zeus as its diagonal, and the belt of Orion crosses it as an X. The file is [brand/zoriox.svg](brand/zoriox.svg), and [the sheet of proposals](brand/proposals/zoriox-logo-proposals.png) shows the other six.
 
-## Roadmap
-
-[ROADMAP.md](ROADMAP.md) lists what is done and what is missing.
-
 ## License
 
 Copyright (c) 2026 BFG508. GABRIEL uses the [MIT license](LICENSE). You may use, change and share it, also in commercial projects, if you keep the copyright notice.

@@ -32,7 +32,6 @@ This document collects the shared instructions for **GABRIEL**, a flight game in
 | Logo, its proposals and screenshots | `brand/` |
 | Workflows, templates, Dependabot and social preview | `.github/` |
 | How to play and build | [README.md](README.md) |
-| What is done and what is missing | [ROADMAP.md](ROADMAP.md) |
 
 ## Language
 
@@ -122,4 +121,4 @@ git diff --check
 
 ## Maintaining this guide
 
-Change the shared rules here and keep the entry files short. If a build step or a control changes, update [README.md](README.md) too. If a pending task is done, tick it in [ROADMAP.md](ROADMAP.md).
+Change the shared rules here and keep the entry files short. If a build step or a control changes, update [README.md](README.md) too.
