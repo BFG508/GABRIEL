@@ -1,0 +1,25 @@
+# A limit of 0 means that Dependabot never opens pull requests or creates
+# branches for new versions. The owner reviews and updates them by hand.
+#
+# Two settings on GitHub complete this file:
+#   1. Settings > Rules > Rulesets: import .github/rulesets/owner-only-branches.json,
+#      so that only the owner can create branches.
+#   2. Settings > Advanced Security: keep "Dependabot alerts" on and
+#      "Dependabot security updates" off, because the limit does not apply to them.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/setup-build"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0

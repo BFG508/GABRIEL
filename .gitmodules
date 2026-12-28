@@ -1,0 +1,12 @@
+[submodule "vendor/skills/cursor-plugins"]
+	path = vendor/skills/cursor-plugins
+	url = https://github.com/cursor/plugins.git
+	shallow = true
+[submodule "vendor/skills/unslop-anything"]
+	path = vendor/skills/unslop-anything
+	url = https://github.com/erkamyaman/unslop-anything.git
+	shallow = true
+[submodule "vendor/skills/unslop-ui"]
+	path = vendor/skills/unslop-ui
+	url = https://github.com/heydamir/unslop.git
+	shallow = true

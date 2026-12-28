@@ -1,0 +1,11 @@
+{
+    .key = "operation-cyclone", .name = "Operation Cyclone", .kind = KIND_LANDING, .difficulty = 5,
+    .briefing = "A Storm, a Small Deck and a Ship That Keeps Speeding Up.",
+    .map = MAP_ISLANDS, .timeOfDay = TIME_STORM,
+    .weather = { .wind = { 9.0f, 0.0f, 4.0f }, .gusts = 6.0f, .turbulence = 0.5f },
+    .startX = 700.0f, .startHeight = 140.0f, .startZ = 9900.0f, .startYaw = 25.0f,
+    .allowed = ALLOW_HELICOPTERS, .recommended = AIRCRAFT_H145,
+    .medals = { 58.0f, 85.0f, 140.0f },
+    .objects = { { .type = OBJECT_FRIGATE, .x = 0.0f, .z = 8400.0f, .motion = MOTION_CIRCLE, .speed = 6.0f, .speedGain = 0.05f, .circleRadius = 600.0f } },
+    .tasks = { LAND(0.0f, 8400.0f) },
+},

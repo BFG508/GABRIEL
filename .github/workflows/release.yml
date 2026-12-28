@@ -1,0 +1,93 @@
+# Push a tag such as v2.0.0 to build the four files and prepare a release.
+# The release stays as a draft until you publish it on GitHub.
+#
+# It needs two repository secrets. Without them it stops before building.
+#   KEYSTORE_BASE64     android/signing/release.jks in base64
+#   KEYSTORE_PASSWORD   the text of android/signing/password.txt
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      ready: ${{ steps.look.outputs.ready }}
+    steps:
+      - id: look
+        env:
+          READY: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          [ "$READY" = true ] || echo "::notice::The signing key is not in the repository secrets. Publish this release by hand."
+
+  build:
+    needs: key
+    if: needs.key.outputs.ready == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the tag with the version of the game
+        run: |
+          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/AndroidManifest.xml)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but android/AndroidManifest.xml says $version"; exit 1; }
+      - run: bash .github/checks.sh
+      # No cache: a release starts from nothing.
+      - uses: ./.github/actions/setup-build
+        with:
+          cache: "false"
+      - name: Run the tests
+        run: C:/raylib/w64devkit/bin/make -j4 test
+      # The tests have finished before the key arrives.
+      - name: Restore the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p android/signing
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/signing/release.jks
+          printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n' > android/signing/password.txt
+      - name: Build the four files
+        run: C:/raylib/w64devkit/bin/make -j4 release
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf android/signing
+      - name: Write the checksums
+        run: cd dist && sha256sum --text GABRIEL.exe GABRIEL.x86_64 GABRIEL.aarch64 GABRIEL.apk | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gabriel-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  # Only this job can write, and it runs no code from the repository.
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name gabriel-release --dir dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "GABRIEL ${GITHUB_REF_NAME#v}" --generate-notes

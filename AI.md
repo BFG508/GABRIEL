@@ -1,0 +1,125 @@
+# Common guide for AI assistants
+
+This document collects the shared instructions for **GABRIEL**, a flight game in C with raylib for Windows, Linux and Android. Read it in full before you change the repository. The entry points are [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) and [GEMINI.md](GEMINI.md).
+
+## Context and scope
+
+- Resolve every path from the repository root, even if the task starts in a subfolder.
+- Check which tools, network access and permissions the session has. Do not assume them.
+- Never claim that you read a file or ran a command when you did not.
+- The owner's explicit instructions win over this guide. The guide never widens your permissions.
+
+## Where things are
+
+| Area | Place |
+|:---|:---|
+| Screens, menus and the game loop | `src/app.c`, with the controls of `src/widgets.c` and the text and shapes of `src/canvas.c` |
+| Flight display, touch controls, mission charts | `src/hud.c`, `src/touch.c`, `src/chart.c` |
+| Hangar: its screen, the pieces and their stories, what the skin hides | `src/hangar.c`, `src/kit.c`, `src/kit_data.c`, `src/machinery.c` |
+| Logo of the studio before the title | `src/studio.c` |
+| Data of the aircraft | `src/aircraft.c` |
+| Missions, one file each, and the guide to add more | `levels/`, listed in `levels/all.h` and read by `src/levels.c` |
+| Physics, mission rules, terrain and objects | `src/flight.c`, `src/mission.c`, `src/world.c` |
+| Autopilot, and the controls that it shows | `src/autopilot.c`, `src/demo.c` |
+| Drawing: scene, shaders, models, effects | `src/render.c`, `src/shaders.c`, `src/aircraft_models.c`, `src/scenery.c`, `src/terrain.c`, `src/trees.c`, `src/fastmesh.c`, `src/effects.c` |
+| Resolution of the scene, transitions, timing of each frame, work beside the game | `src/target.c`, `src/pace.c`, `src/worker.c` |
+| Sound and music | `src/audio.c`, `src/music.c` |
+| Settings, times and saves | `src/profile.c` |
+| Frame rates, resolutions and the choice of Balanced | `src/options.c` |
+| What each system does differently | `src/platform.c`, `android/native.c`, `android/sound.c` |
+| Builds | `Makefile`, `android/build.sh`, `linux/build.sh` |
+| Tests | `tests/` |
+| Logo, its proposals and screenshots | `brand/` |
+| Workflows, templates, Dependabot and social preview | `.github/` |
+| How to play and build | [README.md](README.md) |
+| What is done and what is missing | [ROADMAP.md](ROADMAP.md) |
+
+## Language
+
+- Talk to the owner in Spanish from Spain, unless they ask for another language.
+- Write everything in the repository in English: code, comments, file names, documentation, commits and the text of the game.
+- Write every text of the game in Title Case, also the full sentences. Keep these words in lowercase unless they start or end a sentence: a, an, the, and, but, or, nor, as, at, by, for, in, of, on, to. A unit after a number keeps its own letters, such as 900 km/h. `make test` checks the data of the missions, the aircraft and the pieces of the hangar.
+
+## Anti-slop skills
+
+They are Git submodules in `vendor/skills`. Read the one that applies before you start. On the computer of the owner, Claude Code also finds them in `.claude/skills`, as `unslop-writing`, `unslop-anything` and `unslop-ui`. Git ignores that folder.
+
+| When | Skill |
+|:---|:---|
+| Writing prose or on-screen text | `vendor/skills/cursor-plugins/pstack/skills/unslop/SKILL.md` |
+| Reviewing how the screens look and behave | `vendor/skills/unslop-anything/skills/unslop-anything/SKILL.md` |
+| Designing or reworking the interface | `vendor/skills/unslop-ui/skills/unslop/SKILL.md` |
+
+If the folders are empty, run `git submodule update --init --depth 1`. Read what changed in a skill before you commit a newer version of it, because assistants follow it.
+
+## Look of the game
+
+The look of GABRIEL wins over any default in a skill.
+
+- Blue is the base. The colors are in `src/canvas.c`.
+- Amber marks the one main action of a screen. Gold, silver and bronze belong to the medals, and gold also marks the next target in flight.
+- The SR-71 Blackbird represents the game: `COVER_AIRCRAFT` on the title screen, and also in the social preview.
+- The signature is the course line with waypoints, on the title screen and on the charts.
+- Capital letters are only for the cockpit placards, such as GEAR and FLAPS, because real aircraft use them, and for the two names, GABRIEL and the logo of the studio.
+- The logo of Zoriox Entertainment always appears before the title screen, for two seconds at least. It has its own night blue, and `src/studio.c` repeats the shapes of `brand/zoriox.svg`, so change them together.
+- The title screen shows below GABRIEL what the name means: General Aviation & Basic Raylib Interactive Engine Layer.
+- A phone never shows the keys of a computer, and a computer never shows the touch controls. A gamepad may appear on both, and on a phone it replaces the touch controls. `src/input.c` decides it.
+- An aircraft never carries the word GABRIEL. It has the markings and the details of the real one.
+- A row or a button is taller on a touch screen. Use `GetRowHeight()`.
+
+## Repository
+
+- Run `git status --short` before you edit. Keep changes that are not yours.
+- Commit, push, or move branches only when the owner asks.
+- `android/signing/` holds the key of the APK. Never open, print, copy or publish what is inside. Only `android/build.sh` reads it.
+- Never commit `dist/`, `build/`, `third_party/`, or paths and personal data from someone's computer.
+- Keep the folders flat, and put every test in `tests/`.
+- Write files with LF.
+
+## Rules for the code
+
+- Use C99 and raylib 5.5. Use another language only where a system leaves no choice.
+- The logo is `brand/logo.svg`. `brand/gabriel.ico`, `src/icon.c` and the icons in `android/res/` repeat its shapes, so change them together. Keep every file of `brand/proposals/`.
+- Add no external assets. The code makes every model, map, sound, song and letter. The models stay in C, not in files such as `.obj` or `.glb`.
+- Keep an aircraft under 40,000 triangles, because phones draw it too. In the hangar, the pieces of one aircraft may reach 130,000. `make test` checks both.
+- If you change the shape of an aircraft, look at its pieces in the hangar. The rules of `src/kit_data.c` sort the triangles by their kind and their place.
+- Keep zero warnings with GCC and with Clang. The builds treat them as errors. Never silence one to make it pass. The only exception is `-Wno-unused-result`, for raylib on Linux.
+- Include every header that a file needs. Linux and Android do not bring the ones that Windows adds by accident.
+- The three builds compile every file in `src/`. A new file needs no other change.
+- The physics uses SI units and a fixed step of 1/120 s. One unit of the world is one meter. North is -Z.
+- raylib is compiled with `SUPPORT_CUSTOM_FRAME_CONTROL`. Only `src/pace.c` reads the events and swaps the screen.
+- `src/canvas.c` groups the whole interface. Call `FlushCanvas()` before drawing anything else on top of it.
+- Change screens with `OpenScreen()` or `AskFor()`. The change happens at the end of the frame, with its transition.
+- Work of more than a few milliseconds goes in `src/worker.c`, or in small pieces with `AnswerSystem()` between them. Android closes a game that does not answer for five seconds.
+- The shaders must work in OpenGL 2.1 and in OpenGL ES 2.0. Both use the same source, and `SHADER_VERSION` in `include/shaders.h` is the only difference.
+- Every screen must work with a mouse, a keyboard, a gamepad and a finger, in windows from 480 x 270, also tall and very wide ones, and on phones with a notch.
+
+## What must not change
+
+- The `key` of a mission in `levels/` and of an aircraft in `src/aircraft.c`. The saved times use them, and the first one also names a file.
+- The first line of every save, `GABRIEL 2`, unless the game still reads the earlier format.
+- One file for the settings, `gabriel.save`, and one file of times for each mission, `scores/<key>.save`. The game still reads the times that earlier versions kept in the first one.
+- The order of a save: write the new file, keep the previous one as `.old`, and then replace it.
+- The package `com.bfg508.gabriel` and the signing key. Android would install a second game without the times of the player.
+
+## Checks
+
+Before you finish a change in the code, run these and confirm zero errors, warnings and failures:
+
+```bash
+make test
+make release
+bash .github/checks.sh
+git diff --check
+```
+
+- On Windows, run `C:/raylib/w64devkit/bin/make` if `make` is not in the path.
+- `make test` keeps its saves in `build/test-data`. A test must never touch the saves of the player.
+- A test for a bug must fail with the code before the fix.
+- If you change a mission, the physics or a control, the autopilot must still finish every mission, and win the gold medal without a penalty with each device. `make fly LEVEL=key` tries one. Its hands must stay within the limits of a person, which are at the top of `include/demo.h`.
+- If you change a screen, look at it in a wide window, a small one, a tall one and a phone shape.
+- Say what you did not check. Nobody has tried a real phone, a real gamepad, the tilt, or a Linux computer with its own graphics card yet.
+
+## Maintaining this guide
+
+Change the shared rules here and keep the entry files short. If a build step or a control changes, update [README.md](README.md) too. If a pending task is done, tick it in [ROADMAP.md](ROADMAP.md).

@@ -1,51 +1,74 @@
-# These are some examples of commonly ignored file patterns.
-# You should customize this list as applicable to your project.
-# Learn more about .gitignore:
-#     https://www.atlassian.com/git/tutorials/saving-changes/gitignore
-
-# IDE and editor folders
-*.swp
-.vscode/
-.idea/
-
-# Compiled binaries and executables
-*.exe
-*.out
-*.app
-game
-bin/
-build/
-
-# Object files
+# Generated files
+/build/
+/dist/
+/third_party/
 *.o
-*.obj
-obj/
-
-# Library types
 *.a
-*.dll
+*.d
 *.so
-
-# Debugging and logs
-*.log
+*.dll
+*.exe
+*.apk
+*.idsig
 *.pdb
-*.ilk
+*.log
+core
 
-# OS generated files
+# Signing keys never leave the computer that made them
+*.keystore
+*.jks
+*.pem
+*.key
+/android/signing/
+.env*
+
+# Editors
+.vscode/
+.vs/
+.idea/
+.fleet/
+.zed/
+.history/
+*.code-workspace
+*.swp
+*.swo
+*~
+compile_commands.json
+.cache/
+.clangd/
+
+# Systems
 .DS_Store
 Thumbs.db
+desktop.ini
+.directory
+.Trash-*/
 
-# Files generated from the game
-data/
-
-# Android build artifacts
-*.apk
-*.aab
-local.properties
-.gradle/
-
-# Web build artifacts
-*.wasm
-*.html
-*.js
-*.data
+# Local settings, skills and reports of the assistants. Their shared rules are in AI.md.
+.claude/
+.agents/
+.agent/
+.codex/
+.gemini/
+.cursor/
+.copilot/
+.windsurf/
+.antigravity/
+.continue/
+.cline/
+.roo/
+.kiro/
+.kilocode/
+.augment/
+.junie/
+.trae/
+.qwen/
+.qodo/
+.opencode/
+.crush/
+.amp/
+.goose/
+.aider*
+.mcp.json
+CLAUDE.local.md
+/.unslop-anything/

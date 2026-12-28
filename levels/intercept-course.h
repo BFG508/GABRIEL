@@ -1,0 +1,10 @@
+{
+    .key = "intercept-course", .name = "Intercept Course", .kind = KIND_LANDING, .difficulty = 3,
+    .briefing = "Catch Up With the Aircraft Carrier and Land on Its Deck.",
+    .map = MAP_ISLANDS, .timeOfDay = TIME_NOON,
+    .startX = 0.0f, .startHeight = 260.0f, .startZ = 14200.0f,
+    .allowed = ALLOW_ALL, .recommended = AIRCRAFT_SPITFIRE,
+    .medals = { 110.0f, 150.0f, 240.0f },
+    .objects = { { .type = OBJECT_CARRIER, .x = 0.0f, .z = 9800.0f, .motion = MOTION_STRAIGHT, .speed = 12.0f } },
+    .tasks = { LAND(0.0f, 9800.0f) },
+},
