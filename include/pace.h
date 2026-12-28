@@ -19,6 +19,7 @@ float GetWantedPeriod(void);        // Seconds that a frame may take.
 int GetEvenImages(float period, int perSecond);    // Images of the screen for each frame, or 0 if they do not match.
 
 // Seconds of work of a usual frame, and seconds between two images of the screen.
+void ForgetFrameWork(void);       // Measures it again, after something changes how long it takes.
 float GetFrameWork(void);
 float GetScreenPeriod(void);
 

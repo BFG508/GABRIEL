@@ -33,6 +33,8 @@ float DrawParagraph(const char *text, float x, float y, float width, float size,
 
 // The pen strokes of a letter as pairs of points, for text on 3D models. Capitals
 // are 7 units tall. Returns the number of points and how far the next letter starts.
+// The codes from 1 to 7 are letters for these texts: BE, GHE, U, E, EF and EL of the
+// Cyrillic alphabet, and the N with a tilde.
 int GetLetterStrokes(char letter, Vector2 *points, int capacity, float *advance);
 
 void FillRound(Rectangle area, float radius, Color color);

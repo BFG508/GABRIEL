@@ -30,6 +30,7 @@ typedef struct Flight {
     bool assisted;
     bool aerobatic;         // Lets the assisted mode fly full loops.
     bool engineFailed;
+    bool ditching;          // It may come down on the water.
     float sinkLimit;        // Fastest safe touchdown in m/s.
 
     // Motion.
@@ -66,6 +67,8 @@ void StepFlight(Flight *flight, const World *world, PilotInput input, float dt);
 Vector3 GetForward(const Flight *flight);
 Vector3 GetRight(const Flight *flight);
 Vector3 GetUp(const Flight *flight);
+// How much faster an airplane must fly at this altitude to hold its weight. 1 in the lower air.
+float GetThinAir(float altitude);
 const char *GetCrashText(CrashReason reason);
 // Ground track speed relative to the surface below, in m/s.
 float GetGroundSpeed(const Flight *flight);

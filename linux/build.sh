@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds dist/GABRIEL.x86_64 from Windows: one file for any 64-bit Linux since
-# 2014 (glibc 2.17). Run it with "make linux". On Linux itself "make" is enough.
-# "make linux-arm" builds dist/GABRIEL.aarch64, for boards such as Raspberry Pi.
+# Builds dist/GABRIEL.x86_64 and dist/GABRIEL-Historical.x86_64 from Windows, for
+# any 64-bit Linux since 2014 (glibc 2.17). Run it with "make linux". On Linux
+# itself "make" is enough. "make linux-arm" builds the same two for aarch64, for
+# boards such as Raspberry Pi.
 # The first time it downloads the Zig compiler and the X11 headers (100 MB)
 # into third_party/linux, and checks them against the sums below.
 set -e
@@ -13,8 +14,9 @@ RAYLIB="${RAYLIB_PATH:-vendor/raylib}/src"
 [ -f "$RAYLIB/raylib.h" ] || fail "raylib 5.5 not found. Set RAYLIB_PATH."
 TOOLS=third_party/linux
 ARCH="${1:-x86_64}"
+VERSION=$(tr -d '[:space:]' < VERSION)
 OUT=build/linux-$ARCH
-mkdir -p "$TOOLS/downloads" "$OUT/raylib" "$OUT/game" dist
+mkdir -p "$TOOLS/downloads" "$OUT/raylib" "$OUT/game" "$OUT/historical" dist
 
 # --- Tools ---
 
@@ -69,23 +71,31 @@ HEADER=$(ls -t include/*.h levels/*.h | head -n 1)
 count=0
 background() { "$@" & count=$((count + 1)); [ $((count % 8)) -ne 0 ] || wait; }
 compile_raylib() { $COMPILE -std=gnu99 -fno-sanitize=undefined -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -D_GLFW_X11 -isystem "$HEADERS" -I"$RAYLIB" -I"$RAYLIB/external/glfw/include" -c "$RAYLIB/$1.c" -o "$OUT/raylib/$1.o" || rm -f "$OUT/raylib/$1.o"; }
-compile_game() { $COMPILE -std=c99 $WARNINGS -DPLATFORM_DESKTOP -Iinclude -isystem "$RAYLIB" -c "$1" -o "$2" || rm -f "$2"; }
+compile_game() { $COMPILE -std=c99 $WARNINGS -DGAME_VERSION="$VERSION" -DPLATFORM_DESKTOP -Iinclude -isystem "$RAYLIB" $3 -c "$1" -o "$2" || rm -f "$2"; }
+# Only what changed is compiled again. A new header compiles everything.
+is_ready() { [ "$2" -nt "$1" ] && [ "$2" -nt "$HEADER" ] && [ "$2" -nt VERSION ] && [ "$2" -nt linux/build.sh ]; }
 
-objects=""
+objects="" historical=""       # What the two editions share, and then what each one has.
+plain=""
 for name in rcore rshapes rtextures rtext rmodels raudio utils rglfw; do
     object="$OUT/raylib/$name.o"
     objects="$objects $object"
     [ "$object" -nt linux/build.sh ] || background compile_raylib $name
 done
 for source in src/*.c; do
-    object="$OUT/game/$(basename "$source" .c).o"
-    objects="$objects $object"
-    # Only what changed is compiled again. A new header compiles everything.
-    [ "$object" -nt "$source" ] && [ "$object" -nt "$HEADER" ] && [ "$object" -nt linux/build.sh ] && continue
-    background compile_game "$source" "$object"
+    name=$(basename "$source" .c).o
+    is_ready "$source" "$OUT/game/$name" || background compile_game "$source" "$OUT/game/$name" ""
+    if grep -q GABRIEL_HISTORICAL "$source"; then
+        plain="$plain $OUT/game/$name"
+        historical="$historical $OUT/historical/$name"
+        is_ready "$source" "$OUT/historical/$name" || background compile_game "$source" "$OUT/historical/$name" -DGABRIEL_HISTORICAL
+    else
+        objects="$objects $OUT/game/$name"
+    fi
 done
 wait
-for object in $objects; do [ -f "$object" ] || fail "$object was not built."; done
+for object in $objects $plain $historical; do [ -f "$object" ] || fail "$object was not built."; done
 # X11, OpenGL and the sound system are looked for when the game starts.
-$COMPILE -s $objects -lm -lpthread -ldl -lrt -o "dist/GABRIEL.$ARCH"
-echo "Ready: dist/GABRIEL.$ARCH"
+$COMPILE -s $objects $plain -lm -lpthread -ldl -lrt -o "dist/GABRIEL.$ARCH"
+$COMPILE -s $objects $historical -lm -lpthread -ldl -lrt -o "dist/GABRIEL-Historical.$ARCH"
+echo "Ready: dist/GABRIEL.$ARCH and dist/GABRIEL-Historical.$ARCH"

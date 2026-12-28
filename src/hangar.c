@@ -375,6 +375,18 @@ void UpdateHangar(const MenuInput *input, bool reduceMotion, float dt) {
     DrawLabel(hint, area.x + area.width - 24.0f, area.y + 26.0f, 16.0f, WithAlpha(COLOR_MUTED, 1.0f - Saturate((zoom - 1.0f) * 3.0f)), WEIGHT_REGULAR, ALIGN_RIGHT);     // Not over what has come near.
 }
 
+// The list of aircraft, also in the screen where the player chooses one. Every family has its name above it.
+#define FAMILY_HEADING 26.0f
+
+float GetAircraftListHeight(float step) { return step * (float)AIRCRAFT_COUNT + FAMILY_HEADING * (float)FAMILY_COUNT; }
+
+Rectangle PlaceAircraftRow(Rectangle list, float top, float step, int index) {
+    AircraftFamily family = GetAircraft((AircraftId)index)->family;
+    Rectangle row = { list.x, top + step * (float)index + FAMILY_HEADING * (float)(family + 1), list.width, step };
+    if (index == 0 || GetAircraft((AircraftId)(index - 1))->family != family) DrawLabel(GetFamilyName(family), row.x + 16.0f, row.y - 18.0f, 13.0f, COLOR_ACCENT, WEIGHT_BOLD, ALIGN_LEFT);
+    return row;
+}
+
 void DrawHangarList(bool ready) {
     Rectangle area = GetCanvasArea();
     bool whole = view == VIEW_WHOLE;
@@ -382,12 +394,13 @@ void DrawHangarList(bool ready) {
     int count = whole ? AIRCRAFT_COUNT : def->pieceCount;
     Rectangle list = { area.x + 20.0f, area.y + 72.0f, 236.0f, area.height - 92.0f };
     float step = whole ? Clamp(list.height / (float)count, GetRowHeight(), 76.0f) : Clamp(list.height / (float)count, GetRowHeight() * 0.86f, 52.0f);
-    list.height = fminf(list.height, step * (float)count);
+    float length = whole ? GetAircraftListHeight(step) : step * (float)count;
+    list.height = fminf(list.height, length);
     DrawPanel(list, 0.86f);
-    float top = list.y + BeginScroll(list, step * (float)count, &listScroll);
+    float top = list.y + BeginScroll(list, length, &listScroll);
     int pointed = -1;
     for (int i = 0; i < count; i++) {
-        Rectangle r = { list.x, top + step * (float)i, list.width, step };
+        Rectangle r = whole ? PlaceAircraftRow(list, top, step, i) : (Rectangle){ list.x, top + step * (float)i, list.width, step };
         WidgetState state = TouchArea(r, true, false);
         bool marked = whole ? i == (int)wanted : view == VIEW_PIECE && i == chosen;
         if (state.clicked) PlaySoundEffect(SOUND_CONFIRM);

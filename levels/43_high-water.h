@@ -1,0 +1,15 @@
+{
+    .key = "high-water", .name = "High Water", .kind = KIND_RESCUE, .difficulty = 3,
+    .briefing = "The River Has Taken Three Boats. Hold Still Over Each Raft and Bring Everyone Back.",
+    .map = MAP_VALLEY, .timeOfDay = TIME_STORM,
+    .weather = { .wind = { 5.0f, 0.0f, 2.0f }, .gusts = 4.0f, .turbulence = 0.3f },
+    .startX = 110.0f, .startZ = 300.0f,
+    .allowed = ALLOW_HELICOPTERS, .recommended = AIRCRAFT_H145,
+    .load = "Raft",
+    .medals = { 235.0f, 305.0f, 440.0f },
+    .objects = {
+        { .type = OBJECT_RAFT, .x = -1138.0f, .z = -1500.0f }, { .type = OBJECT_RAFT, .x = -1009.0f, .z = 300.0f },
+        { .type = OBJECT_RAFT, .x = -590.0f, .z = 2300.0f },
+    },
+    .tasks = { HOVER(-1138.0f, -1500.0f), HOVER(-1009.0f, 300.0f), HOVER(-590.0f, 2300.0f), LAND(110.0f, 300.0f) },
+},

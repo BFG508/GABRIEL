@@ -48,7 +48,7 @@ static TouchLayout GetLayout(const Settings *settings) {
 static bool IsButtonUseful(TouchButton button, const Flight *flight) {
     if (button == TOUCH_GEAR) return flight->spec->retractableGear;
     if (button == TOUCH_FLAPS) return flight->spec->hasFlaps;
-    if (button == TOUCH_BRAKE) return !IsHelicopter(flight->id);
+    if (button == TOUCH_BRAKE) return !CanHover(flight->id) || (flight->spec->engine == ENGINE_AIRSHIP && !flight->assisted);
     return true;
 }
 
@@ -139,7 +139,7 @@ static float UncurveThumb(float value) { return copysignf(sqrtf(0.25f + 2.0f * S
 int PlaceFingers(Finger *fingers, const PilotInput *wanted, const Settings *settings, const Flight *flight) {
     TouchLayout layout = GetLayout(settings);
     Vector2 stick = Vector2ClampValue((Vector2){ UncurveThumb(wanted->roll), UncurveThumb(wanted->pitch) }, 0.0f, 0.999f);
-    float low = flight->assisted && IsHelicopter(flight->id) ? -0.25f : 0.0f;
+    float low = flight->assisted && CanHover(flight->id) ? -0.25f : 0.0f;
     float throttle = wanted->throttleSet >= 0.0f ? wanted->throttleSet : (flight->throttle + wanted->throttleChange * 0.6f * FLIGHT_STEP - low) / (1.0f - low);
     // A helicopter falls back to its hover near the middle, so the thumb goes past it at once.
     if (low < 0.0f && wanted->throttleChange != 0.0f) {
@@ -213,7 +213,7 @@ void DrawTouchControls(const Settings *settings, const Flight *flight) {
         FillDot(knob, layout.stickRadius * 0.38f, WithAlpha(stickFinger >= 0 ? COLOR_ACCENT : COLOR_IVORY, 0.85f * alpha));
     }
     // Throttle.
-    float low = flight->assisted && IsHelicopter(flight->id) ? -0.25f : 0.0f;
+    float low = flight->assisted && CanHover(flight->id) ? -0.25f : 0.0f;
     float value = Saturate((flight->throttle - low) / (1.0f - low));
     Rectangle s = layout.slider;
     FillRound(s, 16.0f, WithAlpha(COLOR_INK, 0.42f * alpha));

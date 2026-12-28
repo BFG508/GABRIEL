@@ -3,7 +3,7 @@
     .briefing = "Start High Above the Peaks and Dive Through the Rings.",
     .map = MAP_ALPS, .timeOfDay = TIME_NOON, .followPath = true,
     .startX = 0.0f, .startHeight = 1500.0f, .startZ = 5000.0f,
-    .allowed = FIT_SMALL | ALLOW(AIRCRAFT_A320), .recommended = AIRCRAFT_EXTRA,
+    .allowed = FIT_SMALL, .recommended = AIRCRAFT_EXTRA,
     .medals = { 70.0f, 95.0f, 175.0f },
     .tasks = {
         RING_TILTED(0.0f, 1250.0f, 3900.0f, 70.0f, 0.0f, -20.0f), RING_TILTED(0.0f, 950.0f, 2700.0f, 70.0f, 0.0f, -20.0f),

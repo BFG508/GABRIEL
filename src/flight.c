@@ -49,7 +49,7 @@ void StartFlight(Flight *flight, const World *world, AircraftId id, Vector3 posi
                  float headingDegrees, float speed, bool onGround, bool assisted) {
     const AircraftSpec *spec = GetAircraft(id);
     *flight = (Flight){ .id = id, .spec = spec, .assisted = assisted, .sinkLimit = assisted ? 7.0f : 4.5f, .gLoad = 1.0f };
-    bool helicopter = IsHelicopter(id);
+    bool helicopter = IsHelicopter(id), hovers = CanHover(id);
     float yaw = headingDegrees * DEG2RAD;
     Quaternion turn = QuaternionFromAxisAngle(worldUp, yaw);
     float pitch = onGround ? spec->groundPitch * DEG2RAD : 0.0f;
@@ -68,7 +68,7 @@ void StartFlight(Flight *flight, const World *world, AircraftId id, Vector3 posi
         flight->power = helicopter ? 0.35f : 0.0f;
     } else {
         flight->velocity = Vector3Scale(GetForward(flight), speed);
-        flight->throttle = helicopter ? Saturate(speed / spec->maxSpeed) : 0.65f;
+        flight->throttle = hovers ? Saturate(speed / spec->maxSpeed) : 0.65f;
         if (helicopter && !assisted) flight->throttle = spec->mass * GRAVITY / spec->thrustStatic;
         flight->power = helicopter ? spec->mass * GRAVITY / spec->thrustStatic : flight->throttle;
     }
@@ -76,6 +76,11 @@ void StartFlight(Flight *flight, const World *world, AircraftId id, Vector3 posi
     UpdateAttitudeReadings(flight);
     UpdateGroundReadings(flight, world);
 }
+
+float GetThinAir(float altitude) { return expf(fmaxf(altitude - 3000.0f, 0.0f) / 18000.0f); }
+
+// Sound is slower in cold air, up to where the air stops getting colder.
+static float SpeedOfSound(float altitude) { return 340.0f - 0.0041f * ClampF(altitude, 0.0f, 11000.0f); }
 
 static float AirDensity(float altitude) { return SEA_LEVEL_DENSITY * expf(-fmaxf(altitude, 0.0f) / 9000.0f); }
 
@@ -123,7 +128,7 @@ typedef struct RateCommand { float pitch, yaw, roll; } RateCommand;
 static RateCommand FlyAssisted(Flight *flight, PilotInput input, float dynamicPressure, float airspeed) {
     const AircraftSpec *spec = flight->spec;
     float safeSpeed = fmaxf(airspeed, 12.0f);
-    float stallSpeed = GetStallSpeed(spec, flight->flaps > 0.5f);
+    float stallSpeed = GetStallSpeed(spec, flight->flaps > 0.5f) * GetThinAir(flight->position.y);
     float path = asinf(ClampF(flight->velocity.y / fmaxf(Vector3Length(flight->velocity), 1.0f), -1.0f, 1.0f));
     float maxRoll = spec->rollRate * DEG2RAD, maxPitch = spec->pitchRate * DEG2RAD;
     RateCommand command = { 0 };
@@ -145,7 +150,7 @@ static RateCommand FlyAssisted(Flight *flight, PilotInput input, float dynamicPr
         float energy = SmoothStep(1.05f, 1.35f, airspeed / stallSpeed);
         climb = Lerp(fminf(climb, -0.10f), climb, energy);
         // Close to the ground the descent softens into a flare.
-        if (flight->heightAboveGround < 40.0f && flight->gear > 0.5f) {
+        if (flight->heightAboveGround < 40.0f && (flight->gear > 0.5f || flight->ditching)) {
             float above = fmaxf(flight->heightAboveGround, 0.0f);
             // A short deck needs a firm arrival instead of a long float.
             float sink = flight->ground.surface == SURFACE_DECK ? 3.4f + above * 0.5f : 1.1f + above * 0.30f;
@@ -171,7 +176,7 @@ static RateCommand FlyAssisted(Flight *flight, PilotInput input, float dynamicPr
         bool fast = airspeed > 3.4f * cleanStall;
         if (flight->heightAboveGround > 30.0f && (climbing || fast)) flight->gearDown = false;
         bool arriving = flight->heightAboveGround < 320.0f && flight->velocity.y < 1.0f && (slowing || airspeed < 1.8f * cleanStall);
-        if (arriving && !fast) flight->gearDown = true;
+        if (arriving && !fast && !flight->ditching) flight->gearDown = true;
     }
     if (spec->hasFlaps) {
         if (airspeed > 2.7f * cleanStall || (airspeed > 1.6f * cleanStall && !slowing)) flight->flapsDown = false;
@@ -204,7 +209,7 @@ static void StepAirplane(Flight *flight, const World *world, PilotInput input, f
     flight->airspeed = airspeed;
     flight->angleOfAttack = alpha;
     flight->sideslip = beta;
-    flight->mach = airspeed / 340.0f;
+    flight->mach = airspeed / SpeedOfSound(flight->position.y);
 
     // Engine.
     MoveThrottle(flight, input, 0.0f, 0.45f, dt);
@@ -212,7 +217,7 @@ static void StepAirplane(Flight *flight, const World *world, PilotInput input, f
     flight->power = Damp(flight->power, wantedPower, spec->engine == ENGINE_JET ? 1.3f : 3.0f, dt);
     float thrust = flight->power * spec->thrustStatic;
     if (spec->engine == ENGINE_PISTON) thrust = fminf(thrust, flight->power * spec->power * 0.82f / fmaxf(airspeed, 1.0f));
-    thrust *= powf(density / SEA_LEVEL_DENSITY, 0.7f);
+    thrust *= powf(density / SEA_LEVEL_DENSITY, 0.7f) * (1.0f + spec->ram * fmaxf(flight->mach - 0.8f, 0.0f));
 
     // Wing.
     float stall = 0.0f;
@@ -372,12 +377,84 @@ static void StepHelicopter(Flight *flight, const World *world, PilotInput input,
     flight->rotorAngle = fmodf(flight->rotorAngle + (flight->engineFailed ? 16.0f : 30.0f) * dt, 2.0f * PI);
 }
 
+// --- Airships --------------------------------------------------------------
+
+// Gas holds the weight, so the engines only push. Everything takes its time.
+static void StepAirship(Flight *flight, const World *world, PilotInput input, float dt) {
+    const AircraftSpec *spec = flight->spec;
+    Vector3 up = GetUp(flight), forward = GetForward(flight), right = GetRight(flight);
+    Vector3 air = Vector3Subtract(flight->velocity, GetWind(world, flight->position));
+    float density = AirDensity(flight->position.y), weight = spec->mass * GRAVITY;
+    float ahead = Vector3DotProduct(air, forward);
+    flight->airspeed = Vector3Length(air);
+    flight->mach = flight->airspeed / 340.0f;
+    flight->angleOfAttack = flight->airspeed > 2.0f ? atan2f(-Vector3DotProduct(air, up), fmaxf(ahead, 0.1f)) : 0.0f;
+
+    // Slim from the front, and a wall of cloth from any side.
+    float front = PI * spec->wingSpan * spec->wingSpan * 0.25f, flank = spec->wingArea;
+    Vector3 drag = Vector3Scale(forward, -0.5f * density * ahead * fabsf(ahead) * front * spec->cd0);
+    drag = Vector3Add(drag, Vector3Scale(right, -0.6f * density * flank * flight->airspeed * Vector3DotProduct(air, right)));
+    drag = Vector3Add(drag, Vector3Scale(up, -0.6f * density * flank * flight->airspeed * Vector3DotProduct(air, up)));
+
+    float maxTurn = spec->yawRate * DEG2RAD, maxPitch = spec->pitchRate * DEG2RAD, maxRoll = spec->rollRate * DEG2RAD;
+    float grip = Saturate(fabsf(ahead) / 15.0f), steer = ClampF(input.roll + input.yaw, -1.0f, 1.0f);
+    Vector3 push;
+    RateCommand command = { 0 };
+    if (flight->assisted) {
+        MoveThrottle(flight, input, -0.25f, 0.55f, dt);
+        if (input.brake) flight->throttle = Approach(flight->throttle, 0.0f, 1.6f * dt);
+        if (input.throttleChange == 0.0f && fabsf(flight->throttle) < 0.03f) flight->throttle = 0.0f;
+        Vector3 level = Vector3Normalize((Vector3){ forward.x, 0.0f, forward.z }), side = { -level.z, 0.0f, level.x };
+        float speedAhead = Vector3DotProduct(flight->velocity, level), speedSide = Vector3DotProduct(flight->velocity, side);
+        command.yaw = steer * maxTurn * (0.40f + 0.60f * grip);
+        float accelerateAhead = ClampF((flight->throttle * spec->maxSpeed - speedAhead) * 0.6f, -1.3f, 1.1f);
+        float accelerateSide = ClampF(speedAhead * command.yaw - speedSide * 0.7f, -4.0f, 4.0f);
+        float climb = fmaxf(input.pitch * spec->maxClimb, -(0.5f + fmaxf(flight->heightAboveGround, 0.0f) * 0.12f));
+        if (flight->onGround && input.pitch <= 0.05f) climb = 0.0f;
+        push = Vector3Add(Vector3Scale(level, accelerateAhead * spec->mass), Vector3Scale(side, accelerateSide * spec->mass));
+        push.y = ClampF((climb - flight->velocity.y) * 1.2f, -1.6f, 1.6f) * spec->mass;
+        drag = (Vector3){ 0 };      // The crew trims the ship against the wind.
+        flight->power = Damp(flight->power, Saturate(fabsf(flight->throttle) * 0.9f + 0.1f), 2.0f, dt);
+        float wantedPitch = flight->onGround ? 0.0f : ClampF(flight->velocity.y / fmaxf(speedAhead, 16.0f), -0.22f, 0.22f);
+        command.pitch = ClampF((wantedPitch - flight->pitch) * 0.9f, -maxPitch, maxPitch);
+        command.roll = ClampF(steer * grip * spec->maxBank * DEG2RAD - flight->bank, -maxRoll, maxRoll);
+    } else {
+        MoveThrottle(flight, input, 0.0f, 0.40f, dt);
+        // The brake runs the propellers backward.
+        float wanted = input.brake ? -0.6f : flight->engineFailed ? 0.0f : flight->throttle;
+        flight->power = Damp(flight->power, wanted, 0.9f, dt);
+        push = Vector3Scale(forward, ClampF(spec->power * 0.82f / fmaxf(fabsf(ahead), 1.0f), 0.0f, spec->thrustStatic) * flight->power);
+        // Rudders and elevators need air. Without it, the same stick drops water or lets gas out.
+        push.y += weight * 0.015f * input.pitch * (1.0f - grip);
+        // Above this height the gas needs more room than its cells have, and some escapes.
+        push.y -= weight * ClampF((flight->position.y - 2000.0f) / 9000.0f, 0.0f, 0.3f);
+        command.pitch = input.pitch * maxPitch * grip - flight->pitch * 0.12f;
+        command.yaw = steer * maxTurn * (0.08f + 0.92f * grip);
+        command.roll = ClampF(-flight->bank * 0.8f, -maxRoll, maxRoll);
+    }
+    if (flight->onGround) { command.yaw *= 0.3f; command.pitch = ClampF(-flight->pitch, -maxPitch, maxPitch); }
+    flight->rates.x = Damp(flight->rates.x, command.pitch, spec->response, dt);
+    flight->rates.y = Damp(flight->rates.y, command.yaw, spec->response, dt);
+    flight->rates.z = Damp(flight->rates.z, command.roll, spec->response, dt);
+
+    flight->lift = weight + push.y + drag.y;
+    flight->gLoad = Damp(flight->gLoad, flight->lift / weight, 8.0f, dt);
+    flight->velocity = Vector3Add(flight->velocity, Vector3Scale(Vector3Add(push, drag), dt / spec->mass));
+    flight->elevator = Damp(flight->elevator, input.pitch, 4.0f, dt);
+    flight->rudder = Damp(flight->rudder, steer, 4.0f, dt);
+    flight->rotorAngle = fmodf(flight->rotorAngle + (5.0f + 60.0f * fabsf(flight->power)) * dt, 2.0f * PI);
+}
+
 // --- Contact with the ground -----------------------------------------------
 
 static CrashReason JudgeTouchdown(const Flight *flight, float sink, float slide) {
     const AircraftSpec *spec = flight->spec;
-    bool helicopter = spec->engine == ENGINE_ROTOR;
-    if (flight->ground.surface == SURFACE_WATER) return CRASH_WATER;
+    bool helicopter = CanHover(flight->id);
+    if (flight->ground.surface == SURFACE_WATER) {
+        // Level, gently and with the wheels up, the belly slides like a boat.
+        bool floats = flight->ditching && flight->gear < 0.1f && sink < flight->sinkLimit && fabsf(flight->bank) < 10.0f * DEG2RAD && flight->pitch > -5.0f * DEG2RAD;
+        return floats ? CRASH_NONE : CRASH_WATER;
+    }
     if (flight->ground.surface == SURFACE_TERRAIN && flight->ground.normal.y < 0.94f) return CRASH_TERRAIN;
     if (sink > flight->sinkLimit * 2.2f) return CRASH_TERRAIN;
     if (fabsf(flight->bank) > (helicopter ? 18.0f : 24.0f) * DEG2RAD) return CRASH_WING_STRIKE;
@@ -424,12 +501,13 @@ static void TouchGround(Flight *flight, PilotInput input, float dt) {
     float load = Saturate(1.0f - flight->lift / (spec->mass * GRAVITY));
     Vector3 forward = GetForward(flight), right = GetRight(flight);
     float ahead = Vector3DotProduct(relative, forward), across = Vector3DotProduct(relative, right);
-    bool helicopter = spec->engine == ENGINE_ROTOR;
+    bool helicopter = CanHover(flight->id);     // An airship rests on one small wheel.
     float rolling = helicopter ? 5.0f : 0.25f;
     flight->brakesOn = input.brake || (flight->assisted && flight->throttle < 0.05f);
     if (!helicopter && flight->brakesOn) rolling = 4.5f * (0.35f + 0.65f * load);
     // Ships catch airplanes with arresting wires.
     if (!helicopter && flight->ground.surface == SURFACE_DECK && flight->throttle < 0.5f) rolling = 34.0f;
+    if (flight->ground.surface == SURFACE_WATER) rolling = 3.0f + slide * 0.06f;
     float newAhead = Approach(ahead, 0.0f, rolling * dt);
     float newAcross = Approach(across, 0.0f, (helicopter ? 6.0f : 9.0f) * (0.3f + load) * dt);
     relative = Vector3Add(relative, Vector3Scale(forward, newAhead - ahead));
@@ -438,20 +516,25 @@ static void TouchGround(Flight *flight, PilotInput input, float dt) {
 }
 
 static CrashReason CheckObstacles(const Flight *flight, const World *world) {
-    if (flight->heightAboveGround > 60.0f) return CRASH_NONE;
     const AircraftSpec *spec = flight->spec;
+    bool airship = spec->engine == ENGINE_AIRSHIP;
+    if (flight->heightAboveGround > (airship ? 160.0f : 60.0f) && !world->traffic) return CRASH_NONE;
     Vector3 right = Vector3Scale(GetRight(flight), spec->wingSpan * 0.44f);
     Vector3 nose = Vector3Scale(GetForward(flight), spec->length * 0.42f);
-    Vector3 points[4] = {
+    enum { POINTS = 5 };
+    Vector3 points[POINTS] = {
         flight->position, Vector3Add(flight->position, nose),
         Vector3Add(flight->position, right), Vector3Subtract(flight->position, right),
+        Vector3Subtract(flight->position, nose),
     };
-    for (int i = 0; i < 4; i++) {
-        float radius = i == 0 ? spec->bodyRadius : 0.4f;
+    // Between the nose and the tail, an airship is as thick as a house is tall.
+    float belly = airship ? spec->bodyRadius * 0.45f : 0.0f;
+    for (int i = 0; i < (airship ? POINTS : POINTS - 1); i++) {
+        float radius = i == 0 ? spec->bodyRadius : 0.4f + belly;
         if (HitsObstacle(world, points[i], radius)) return CRASH_OBSTACLE;
         // Only slopes need this test: level ground is handled by the wheels.
-        if (i > 0 && !flight->onGround && GetTerrainHeight(world, points[i].x, points[i].z) > points[i].y + 0.6f) {
-            return i == 1 ? CRASH_TERRAIN : CRASH_WING_STRIKE;
+        if (i > 0 && !flight->onGround && GetTerrainHeight(world, points[i].x, points[i].z) > points[i].y - belly + 0.6f) {
+            return i == 1 || airship ? CRASH_TERRAIN : CRASH_WING_STRIKE;
         }
     }
     return CRASH_NONE;
@@ -466,6 +549,7 @@ void StepFlight(Flight *flight, const World *world, PilotInput input, float dt) 
     flight->flaps = Approach(flight->flaps, flight->flapsDown ? 1.0f : 0.0f, dt / 2.2f);
 
     if (spec->engine == ENGINE_ROTOR) StepHelicopter(flight, world, input, dt);
+    else if (spec->engine == ENGINE_AIRSHIP) StepAirship(flight, world, input, dt);
     else StepAirplane(flight, world, input, dt);
 
     RotateBody(flight, dt);

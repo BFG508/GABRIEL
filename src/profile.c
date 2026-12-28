@@ -69,7 +69,18 @@ int GetRecordRank(const Profile *profile, int level, FlightModel model, float ti
     return -1;
 }
 
+void KeepAircraftTime(Profile *profile, int level, FlightModel model, AircraftId aircraft, float time) {
+    if (!IsTable(level, model) || (int)aircraft < 0 || aircraft >= AIRCRAFT_COUNT || !(time > 0.0f)) return;
+    float *best = &profile->bests[level][model][aircraft];
+    if (*best <= 0.0f || time < *best) *best = time;
+}
+
+float GetAircraftTime(const Profile *profile, int level, FlightModel model, AircraftId aircraft) {
+    return IsTable(level, model) && (int)aircraft >= 0 && aircraft < AIRCRAFT_COUNT ? profile->bests[level][model][aircraft] : 0.0f;
+}
+
 int AddRecord(Profile *profile, int level, FlightModel model, Record record) {
+    KeepAircraftTime(profile, level, model, record.aircraft, record.time);
     int rank = GetRecordRank(profile, level, model, record.time);
     if (rank < 0) return -1;
     Record *rows = profile->records[level][model];
@@ -138,12 +149,23 @@ static void ParseRecord(Profile *profile, const char *line) {
     }
 }
 
+static void ParseAircraftTime(Profile *profile, const char *line) {
+    char level[32], model[16], aircraft[32];
+    float time = 0.0f;
+    if (sscanf(line, "best %31s %15s %31s %f", level, model, aircraft, &time) != 4 || !isfinite(time) || time > 36000.0f) return;
+    for (int m = 0; m < FLIGHT_MODEL_COUNT; m++) {
+        if (strcmp(model, modelKeys[m]) == 0) KeepAircraftTime(profile, FindLevel(level), (FlightModel)m, FindAircraft(aircraft), time);
+    }
+}
+
 static void ParseLine(Profile *profile, const char *line) {
     char key[32], other[32];
     float value = 0.0f;
     int flights = 0, wins = 0;
     if (strncmp(line, "time ", 5) == 0) {
         ParseRecord(profile, line);
+    } else if (strncmp(line, "best ", 5) == 0) {
+        ParseAircraftTime(profile, line);
     } else if (strncmp(line, "pilot ", 6) == 0) {
         char name[NAME_LENGTH + 1];
         snprintf(name, sizeof(name), "%.*s", NAME_LENGTH, line + 6);
@@ -227,6 +249,10 @@ int WriteScores(const Profile *profile, int level, char *text, int capacity) {
             const Record *record = &profile->records[level][m][k];
             Append(&writer, "time %s %s %s %.3f %d %s\n", key, modelKeys[m], GetAircraft(record->aircraft)->key, (double)record->time, record->date, record->name);
         }
+        for (int a = 0; a < AIRCRAFT_COUNT; a++) {
+            float best = profile->bests[level][m][a];
+            if (best > 0.0f) Append(&writer, "best %s %s %s %.3f\n", key, modelKeys[m], GetAircraft((AircraftId)a)->key, (double)best);
+        }
     }
     return Finish(&writer);
 }
@@ -286,6 +312,7 @@ void LoadProfile(Profile *profile) {
         ParseProfile(&scores, text);
         profile->logbook[i] = scores.logbook[i];
         memcpy(profile->records[i], scores.records[i], sizeof(scores.records[i]));
+        memcpy(profile->bests[i], scores.bests[i], sizeof(scores.bests[i]));
     }
 }
 

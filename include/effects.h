@@ -13,6 +13,7 @@ void ClearEffects(void);
 // Advances the particles and adds new ones from what the aircraft is doing.
 void UpdateEffects(const World *world, const Flight *flight, const AircraftPose *pose, float dt);
 void AddExplosion(Vector3 position, Vector3 velocity, bool onWater);
+void AddWaterDrop(Vector3 position, Vector3 velocity);
 void AddRingBurst(Vector3 center, Vector3 normal, float radius);
 
 // All of these must run between BeginMode3D() and EndMode3D().

@@ -56,6 +56,7 @@ typedef struct Profile {
     AircraftId lastAircraft;
     Logbook logbook[MAX_LEVELS];
     Record records[MAX_LEVELS][FLIGHT_MODEL_COUNT][RECORDS_PER_LEVEL];
+    float bests[MAX_LEVELS][FLIGHT_MODEL_COUNT][AIRCRAFT_COUNT];    // Seconds with each aircraft, also when the table has ten faster ones. 0 when there is none.
 } Profile;
 
 void ResetProfile(Profile *profile);
@@ -72,6 +73,9 @@ FlightModel GetFlightModel(const Settings *settings);
 // Position the time would take in the table, or -1 when it is too slow.
 int GetRecordRank(const Profile *profile, int level, FlightModel model, float time);
 int AddRecord(Profile *profile, int level, FlightModel model, Record record);
+// Keeps the time if it is the best one of that aircraft. AddRecord() does it too.
+void KeepAircraftTime(Profile *profile, int level, FlightModel model, AircraftId aircraft, float time);
+float GetAircraftTime(const Profile *profile, int level, FlightModel model, AircraftId aircraft);   // 0 when there is none.
 float GetBestTime(const Profile *profile, int level, FlightModel model);        // 0 when there is none.
 float GetBestOfBoth(const Profile *profile, int level);
 int CountMissionsWon(const Profile *profile);

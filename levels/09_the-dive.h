@@ -3,7 +3,7 @@
     .briefing = "Drop Into the Canyon, Follow the Floor and Climb Back Out.",
     .map = MAP_CANYON, .timeOfDay = TIME_NOON, .followPath = true,
     .startX = 0.0f, .startHeight = 700.0f, .startZ = 4600.0f,
-    .allowed = FIT_SMALL, .recommended = AIRCRAFT_SPITFIRE,
+    .allowed = FIT_SMALL & ~ALLOW(AIRCRAFT_MI26), .recommended = AIRCRAFT_SPITFIRE,
     .medals = { 80.0f, 110.0f, 160.0f },
     .tasks = {
         RING_TILTED(0.0f, 560.0f, 3900.0f, 65.0f, 0.0f, -15.0f), RING_TILTED(0.0f, 340.0f, 3000.0f, 60.0f, 0.0f, -15.0f),

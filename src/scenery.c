@@ -322,6 +322,96 @@ static void BuildClimber(void) {
     models[OBJECT_CLIMBER].pivot = (Vector3){ 0.24f, 1.38f, 0 };
 }
 
+static void BuildRaft(void) {
+    SetPaint(&body, (Color){ 255, 106, 40, 255 }, 0.35f);
+    AddRing(&body, (Vector3){ 0, 0.25f, 0 }, (Vector3){ 0, 1, 0 }, 2.0f, 0.42f, 28, 10);
+    SetPaint(&body, (Color){ 40, 44, 52, 255 }, 0.2f);
+    AddDisc(&body, (Vector3){ 0, 0.22f, 0 }, (Vector3){ 0, 1, 0 }, 1.8f, 20);
+    SetPaint(&body, (Color){ 250, 214, 60, 255 }, 0.3f);        // A canopy over one half.
+    AddEllipsoid(&body, (Vector3){ -0.75f, 0.4f, 0 }, (Vector3){ 1.1f, 1.35f, 1.75f }, 10, 16);
+    // The person kneels at the open side.
+    SetPaint(&moving, (Color){ 230, 60, 40, 255 }, 0.2f);
+    AddEllipsoid(&moving, (Vector3){ 0, 0.55f, 0 }, (Vector3){ 0.27f, 0.42f, 0.22f }, 8, 12);
+    AddTube(&moving, (Vector3){ 0, 0.75f, 0.2f }, (Vector3){ 0.1f, 1.45f, 0.45f }, 0.08f, 0.06f, 8, true);
+    AddTube(&moving, (Vector3){ 0, 0.75f, -0.2f }, (Vector3){ 0.1f, 1.45f, -0.45f }, 0.08f, 0.06f, 8, true);
+    SetPaint(&moving, (Color){ 224, 178, 146, 255 }, 0.2f);
+    AddEllipsoid(&moving, (Vector3){ 0, 1.12f, 0 }, (Vector3){ 0.13f, 0.16f, 0.14f }, 8, 10);
+    models[OBJECT_RAFT].pivot = (Vector3){ 1.0f, 0.25f, 0 };
+}
+
+// The flames are particles. This is what they leave on the ground.
+static void BuildFire(void) {
+    for (int i = 0; i < 9; i++) {
+        float a = (float)i * 2.4f, r = 3.0f + 1.7f * (float)i;
+        SetPaint(&body, i % 2 == 0 ? (Color){ 34, 30, 28, 255 } : (Color){ 52, 44, 38, 255 }, 0.05f);
+        Vector3 foot = { cosf(a) * r, -0.5f, sinf(a) * r };
+        AddTube(&body, foot, (Vector3){ foot.x + cosf(a * 3.0f), 3.0f + (float)(i % 4), foot.z + sinf(a * 3.0f) }, 0.28f, 0.08f, 6, true);
+        SetGlow(&body, (Color){ 255, 110, 30, 255 }, 0.9f);
+        AddEllipsoid(&body, (Vector3){ foot.x * 0.8f, 0.1f, foot.z * 0.8f }, (Vector3){ 1.0f, 0.35f, 0.7f }, 5, 8);
+    }
+}
+
+// Three legs, a platform for the crew, and a cup on top that holds the nose.
+static void BuildMast(void) {
+    enum { FLOORS = 9 };
+    const float top = MAST_HEIGHT - 4.0f;
+    for (int i = 0; i < FLOORS; i++) {
+        float low = (float)i / (float)FLOORS, high = (float)(i + 1) / (float)FLOORS, r0 = Lerp(8.0f, 1.5f, low), r1 = Lerp(8.0f, 1.5f, high);
+        SetPaint(&body, i % 2 == 0 ? red : white, 0.3f);
+        for (int leg = 0; leg < 3; leg++) {
+            float a = (float)leg * 2.0f * PI / 3.0f, b = a + 2.0f * PI / 3.0f;
+            Vector3 from = { cosf(a) * r0, low * top, sinf(a) * r0 }, to = { cosf(a) * r1, high * top, sinf(a) * r1 }, side = { cosf(b) * r1, high * top, sinf(b) * r1 };
+            AddTube(&body, from, to, 0.26f, 0.24f, 6, false);
+            AddTube(&body, from, side, 0.10f, 0.10f, 5, false);
+            AddTube(&body, to, side, 0.10f, 0.10f, 5, false);
+        }
+    }
+    SetPaint(&body, concrete, 0.2f);
+    for (int leg = 0; leg < 3; leg++) AddBox(&body, (Vector3){ cosf((float)leg * 2.0f * PI / 3.0f) * 8.0f, 0.3f, sinf((float)leg * 2.0f * PI / 3.0f) * 8.0f }, (Vector3){ 2.6f, 1.4f, 2.6f });
+    SetPaint(&body, (Color){ 92, 98, 106, 255 }, 0.4f);
+    AddTube(&body, (Vector3){ 0, top - 5.0f, 0 }, (Vector3){ 0, top - 4.6f, 0 }, 3.4f, 3.4f, 16, true);
+    AddRing(&body, (Vector3){ 0, top - 3.6f, 0 }, (Vector3){ 0, 1, 0 }, 3.3f, 0.05f, 24, 5);
+    AddTube(&body, (Vector3){ 0, top - 5.0f, 0 }, (Vector3){ 0, MAST_HEIGHT - 1.2f, 0 }, 0.8f, 0.5f, 12, true);
+    AddTube(&body, (Vector3){ 0, MAST_HEIGHT - 1.2f, 0 }, (Vector3){ 0, MAST_HEIGHT, 0 }, 0.5f, 1.2f, 14, true);
+    for (int i = 0; i < 3; i++) {
+        float a = ((float)i + 0.5f) * 2.0f * PI / 3.0f;
+        SetGlow(&body, (Color){ 255, 60, 50, 255 }, 1.0f);
+        AddEllipsoid(&body, (Vector3){ cosf(a) * 3.3f, top - 3.3f, sinf(a) * 3.3f }, (Vector3){ 0.25f, 0.25f, 0.25f }, 6, 8);
+    }
+}
+
+static void BuildParcel(void) {
+    SetPaint(&body, (Color){ 170, 128, 78, 255 }, 0.1f);
+    AddBox(&body, (Vector3){ 0, 0.8f, 0 }, (Vector3){ 1.8f, 1.6f, 1.8f });
+    SetPaint(&body, white, 0.2f);
+    AddBox(&body, (Vector3){ 0, 0.8f, 0 }, (Vector3){ 0.24f, 1.64f, 1.84f });
+    AddBox(&body, (Vector3){ 0, 0.8f, 0 }, (Vector3){ 1.84f, 1.64f, 0.24f });
+    const int gores = 12;
+    for (int i = 0; i < gores; i++) {       // Only while it falls.
+        float a = (float)i / (float)gores * 2.0f * PI, b = (float)(i + 1) / (float)gores * 2.0f * PI;
+        SetPaint(&moving, i % 2 == 0 ? (Color){ 255, 112, 50, 255 } : white, 0.1f);
+        for (int j = 0; j < 4; j++) {
+            float e0 = (float)j / 4.0f * PI * 0.5f, e1 = (float)(j + 1) / 4.0f * PI * 0.5f;
+            Vector3 p[4] = { { cosf(a) * cosf(e0) * 4.4f, 7.0f + sinf(e0) * 2.6f, sinf(a) * cosf(e0) * 4.4f }, { cosf(b) * cosf(e0) * 4.4f, 7.0f + sinf(e0) * 2.6f, sinf(b) * cosf(e0) * 4.4f },
+                             { cosf(b) * cosf(e1) * 4.4f, 7.0f + sinf(e1) * 2.6f, sinf(b) * cosf(e1) * 4.4f }, { cosf(a) * cosf(e1) * 4.4f, 7.0f + sinf(e1) * 2.6f, sinf(a) * cosf(e1) * 4.4f } };
+            AddQuad(&moving, p[0], p[1], p[2], p[3], (Vector3){ p[0].x, 2.0f, p[0].z });
+        }
+        SetPaint(&moving, (Color){ 70, 66, 60, 255 }, 0.1f);
+        AddTube(&moving, (Vector3){ 0, 1.6f, 0 }, (Vector3){ cosf(a) * 4.4f, 7.0f, sinf(a) * 4.4f }, 0.03f, 0.03f, 3, false);
+    }
+}
+
+// The boom of a tanker, one meter long. The airplane itself is a model of the game.
+static void BuildBoom(void) {
+    SetPaint(&body, (Color){ 206, 210, 214, 255 }, 0.4f);
+    AddTube(&body, (Vector3){ 0, 0, 0 }, (Vector3){ 0, 0, 0.62f }, 0.45f, 0.40f, 12, true);
+    SetPaint(&body, (Color){ 250, 206, 70, 255 }, 0.4f);
+    AddTube(&body, (Vector3){ 0, 0, 0.62f }, (Vector3){ 0, 0, 1.0f }, 0.20f, 0.16f, 10, true);
+    SetPaint(&body, (Color){ 120, 126, 134, 255 }, 0.4f);
+    AddBox(&body, (Vector3){ -1.1f, 0.6f, 0.52f }, (Vector3){ 2.2f, 0.12f, 0.05f });
+    AddBox(&body, (Vector3){ 1.1f, 0.6f, 0.52f }, (Vector3){ 2.2f, 0.12f, 0.05f });
+}
+
 // --- Ships -----------------------------------------------------------------
 
 static Paint PaintHull(Vector3 p, float angle) {
@@ -470,6 +560,7 @@ void LoadScenery(void) {
         [OBJECT_HELIPAD] = BuildHelipad, [OBJECT_CARRIER] = BuildCarrier, [OBJECT_FRIGATE] = BuildFrigate, [OBJECT_HOSPITAL] = BuildHospital,
         [OBJECT_TOWER] = BuildTower, [OBJECT_HANGAR] = BuildHangar, [OBJECT_WINDSOCK] = BuildWindsock, [OBJECT_RADAR] = BuildRadar,
         [OBJECT_HOUSE] = BuildHouse, [OBJECT_CLIMBER] = BuildClimber,
+        [OBJECT_RAFT] = BuildRaft, [OBJECT_FIRE] = BuildFire, [OBJECT_MAST] = BuildMast, [OBJECT_PARCEL] = BuildParcel, [OBJECT_AIRPLANE] = BuildBoom,
     };
     for (int i = 0; i < OBJECT_TYPE_COUNT; i++) {
         models[i] = (ObjectModel){ 0 };
@@ -522,6 +613,13 @@ void PrepareScenery(const World *world) {
     }
 }
 
+Matrix GetTrafficTransform(const WorldObject *airplane) {
+    // It leans into its circle.
+    float bank = airplane->motion == MOTION_CIRCLE ? atanf(airplane->speed * fabsf(airplane->speed) / (airplane->circleRadius * GRAVITY)) : 0.0f;
+    Matrix turned = MatrixMultiply(MatrixRotateZ(bank), MatrixRotateY(airplane->heading));
+    return MatrixMultiply(turned, MatrixTranslate(airplane->position.x, airplane->position.y, airplane->position.z));
+}
+
 // --- Drawing ---------------------------------------------------------------
 
 static Matrix GetMovingPart(const World *world, const WorldObject *object, Matrix transform) {
@@ -529,6 +627,7 @@ static Matrix GetMovingPart(const World *world, const WorldObject *object, Matri
     Matrix turn = MatrixIdentity();
     if (object->type == OBJECT_RADAR) turn = MatrixRotateY(world->time * 1.1f + object->x);
     if (object->type == OBJECT_CLIMBER) turn = MatrixRotateZ(sinf(world->time * 5.0f) * 0.5f);
+    if (object->type == OBJECT_RAFT) turn = MatrixRotateX(sinf(world->time * 4.0f + object->x) * 0.22f);
     if (object->type == OBJECT_WINDSOCK) {
         Vector3 wind = GetWind(world, Vector3Add(object->position, model->pivot));
         float speed = sqrtf(wind.x * wind.x + wind.z * wind.z);
@@ -538,11 +637,16 @@ static Matrix GetMovingPart(const World *world, const WorldObject *object, Matri
     return MatrixMultiply(MatrixMultiply(turn, MatrixTranslate(model->pivot.x, model->pivot.y, model->pivot.z)), transform);
 }
 
+static bool IsSmall(ObjectType type) {
+    return type == OBJECT_HOUSE || type == OBJECT_WINDSOCK || type == OBJECT_CLIMBER || type == OBJECT_RAFT || type == OBJECT_FIRE || type == OBJECT_PARCEL;
+}
+
 void DrawObjects(const World *world, SceneryLayer layer, Vector3 camera, float range, DrawMeshFunction draw) {
     for (int i = 0; i < world->objectCount; i++) {
         const WorldObject *object = &world->objects[i];
         float size = object->type == OBJECT_RUNWAY ? object->length * 0.6f : object->type == OBJECT_CARRIER ? 180.0f : 80.0f;
-        float reach = object->type == OBJECT_HOUSE || object->type == OBJECT_WINDSOCK || object->type == OBJECT_CLIMBER ? fminf(range, 5000.0f) : range;
+        float reach = IsSmall(object->type) ? fminf(range, 5000.0f) : range;
+        if (object->type == OBJECT_AIRPLANE && object->length <= 0.0f) continue;
         float distance = Vector3Distance(camera, object->position);
         if (distance > reach + size || !IsInView(object->position, size)) continue;
         const ObjectModel *model = &models[object->type];
@@ -552,6 +656,14 @@ void DrawObjects(const World *world, SceneryLayer layer, Vector3 camera, float r
             float grown = SmoothStep(reach, reach * 0.82f, distance);
             if (grown <= 0.0f) continue;
             if (grown < 1.0f) transform = MatrixMultiply(MatrixScale(grown, grown, grown), transform);
+        }
+        if (object->type == OBJECT_RAFT) {
+            Matrix waves = MatrixMultiply(MatrixRotateX(sinf(world->time * 1.3f + object->z) * 0.09f), MatrixRotateZ(sinf(world->time * 1.7f + object->x) * 0.09f));
+            transform = MatrixMultiply(MatrixMultiply(waves, MatrixTranslate(0.0f, 0.12f * sinf(world->time * 1.5f + object->x), 0.0f)), transform);
+        }
+        if (object->type == OBJECT_AIRPLANE) {
+            Matrix boom = MatrixMultiply(MatrixScale(1.0f, 1.0f, object->length), MatrixMultiply(MatrixRotateX(0.42f), MatrixTranslate(0.0f, 1.0f, 27.0f)));
+            transform = MatrixMultiply(boom, GetTrafficTransform(object));
         }
         if (object->type == OBJECT_HELIPAD) transform = MatrixMultiply(MatrixScale(object->width, object->width, object->width), transform);
         if (object->type == OBJECT_RUNWAY) {
@@ -565,7 +677,8 @@ void DrawObjects(const World *world, SceneryLayer layer, Vector3 camera, float r
         if (layer == LAYER_PAVEMENT) { if (isPad) draw(model->body, transform); continue; }
         if (layer == LAYER_MARKINGS) { if (model->marks.vertexCount > 0) draw(model->marks, transform); continue; }
         if (!isPad) draw(model->body, transform);
-        if (model->moving.vertexCount > 0) draw(model->moving, isPad ? transform : GetMovingPart(world, object, transform));
+        bool gone = object->type == OBJECT_RAFT ? object->over : object->type == OBJECT_PARCEL && object->motion == MOTION_NONE;
+        if (model->moving.vertexCount > 0 && !gone) draw(model->moving, isPad ? transform : GetMovingPart(world, object, transform));
     }
 }
 

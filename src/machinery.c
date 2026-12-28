@@ -4,7 +4,7 @@
 
 static const Color alloy = { 168, 172, 178, 255 }, iron = { 92, 95, 100, 255 }, dark = { 46, 48, 52, 255 }, black = { 24, 25, 28, 255 };
 static const Color titanium = { 142, 146, 156, 255 }, bronze = { 164, 112, 70, 255 }, burnt = { 112, 84, 78, 255 }, copper = { 190, 116, 74, 255 };
-static const Color cutRed = { 206, 52, 42, 255 }, wire = { 214, 116, 44, 255 }, brass = { 206, 172, 92, 255 }, green = { 112, 128, 96, 255 }, white = { 226, 228, 230, 255 };
+static const Color cutRed = { 206, 52, 42, 255 }, wire = { 214, 116, 44, 255 }, brass = { 206, 172, 92, 255 }, green = { 112, 128, 96, 255 }, steelGray = { 176, 180, 186, 255 }, white = { 226, 228, 230, 255 };
 
 static Vector3 At(float x, float y, float z) { return (Vector3){ x, y, z }; }
 static Vector3 Around(float angle, float radius, float z) { return (Vector3){ cosf(angle) * radius, sinf(angle) * radius, z }; }
@@ -163,8 +163,8 @@ void AddFlatEngine(MeshBuilder *b, int cylinders) {
     AddTube(b, At(0, -0.03f, length + 0.045f), At(0, -0.03f, length + 0.075f), 0.0445f, 0.0445f, 16, false);
 }
 
-void AddVeeEngine(MeshBuilder *b) {
-    const float start = 0.42f, pitch = 0.168f, end = start + pitch * 6.0f + 0.04f;
+void AddVeeEngine(MeshBuilder *b, int cylinders) {
+    const float start = 0.42f, pitch = 0.168f, end = start + pitch * (float)cylinders + 0.04f;
     // Reduction gear: the shaft of the propeller runs above the crankshaft.
     SetPaint(b, alloy, 0.8f);
     AddTube(b, At(0, 0, 0), At(0, 0, 0.17f), 0.055f, 0.070f, 18, true);
@@ -195,7 +195,7 @@ void AddVeeEngine(MeshBuilder *b) {
         AddCasting(b, At(0, 0.510f, middle), At(0.180f, 0.085f, length + 0.01f), 0.032f);
         SetPaint(b, alloy, 0.8f);
         for (int i = 0; i < 9; i++) for (int k = -1; k <= 1; k += 2) AddTube(b, At(0.082f * (float)k, 0.485f, start + 0.03f + (length - 0.06f) * (float)i / 8.0f), At(0.092f * (float)k, 0.495f, start + 0.03f + (length - 0.06f) * (float)i / 8.0f), 0.009f, 0.009f, 6, true);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < cylinders; i++) {
             float z = start + 0.10f + pitch * (float)i;
             SetPaint(b, burnt, 0.5f);       // The mouth of each exhaust.
             AddTube(b, At(s * 0.112f, 0.415f, z), At(s * 0.175f, 0.385f, z), 0.034f, 0.031f, 12, true);
@@ -229,7 +229,7 @@ void AddVeeEngine(MeshBuilder *b) {
     // Between the banks, the pipe that feeds both. Behind, the supercharger and the carburetor.
     SetPaint(b, iron, 0.5f);
     AddTube(b, At(0, 0.215f, start + 0.05f), At(0, 0.215f, end + 0.06f), 0.062f, 0.062f, 14, true);
-    for (int i = 0; i < 6; i++) for (int side = -1; side <= 1; side += 2) AddTube(b, At(0, 0.205f, start + 0.10f + pitch * (float)i), At(0.105f * (float)side, 0.215f, start + 0.10f + pitch * (float)i), 0.030f, 0.030f, 8, false);
+    for (int i = 0; i < cylinders; i++) for (int side = -1; side <= 1; side += 2) AddTube(b, At(0, 0.205f, start + 0.10f + pitch * (float)i), At(0.105f * (float)side, 0.215f, start + 0.10f + pitch * (float)i), 0.030f, 0.030f, 8, false);
     SetPaint(b, dark, 0.45f);
     AddTube(b, At(0, -0.08f, end), At(0, -0.08f, end + 0.08f), 0.21f, 0.24f, 28, true);
     SetPaint(b, alloy, 0.55f);
@@ -247,6 +247,50 @@ void AddVeeEngine(MeshBuilder *b) {
     SetPaint(b, alloy, 0.5f);
     AddCasting(b, At(0, -0.40f, end + 0.37f), At(0.22f, 0.12f, 0.24f), 0.025f);
     AddTube(b, At(0.13f, -0.42f, end + 0.05f), At(0.13f, -0.42f, end + 0.22f), 0.055f, 0.055f, 14, true);     // Coolant pump.
+}
+
+// The crankshaft stays still and all the rest turns around it, with the propeller.
+void AddRotaryEngine(MeshBuilder *b) {
+    const float z = 0.36f;              // Of the cylinders.
+    SetPaint(b, alloy, 0.7f);
+    AddTube(b, At(0, 0, 0), At(0, 0, 0.16f), 0.050f, 0.060f, 16, true);
+    AddTube(b, At(0, 0, 0.020f), At(0, 0, 0.045f), 0.100f, 0.100f, 24, true);
+    AddBolts(b, 0.080f, 0.018f, 8, 0.008f);
+    SetPaint(b, iron, 0.6f);
+    AddTube(b, At(0, 0, 0.14f), At(0, 0, 0.24f), 0.080f, 0.150f, 24, true);
+    AddTube(b, At(0, 0, 0.24f), At(0, 0, 0.48f), 0.155f, 0.155f, 27, true);
+    AddTube(b, At(0, 0, 0.48f), At(0, 0, 0.55f), 0.150f, 0.100f, 24, true);
+    SetPaint(b, alloy, 0.7f);
+    AddBolts(b, 0.135f, 0.245f, 18, 0.007f);
+    for (int i = 0; i < 9; i++) {
+        Matrix saved = Move(b, MatrixRotateZ((float)i * 40.0f * DEG2RAD));      // In here, the cylinder lies along +X.
+        SetPaint(b, iron, 0.55f);
+        AddTube(b, At(0.150f, 0, z), At(0.400f, 0, z), 0.050f, 0.050f, 14, false);
+        for (int k = 0; k < 11; k++) AddTube(b, At(0.176f + 0.0195f * (float)k, 0, z), At(0.180f + 0.0195f * (float)k, 0, z), 0.052f + 0.0016f * (float)k, 0.052f + 0.0016f * (float)k, 14, true);
+        SetPaint(b, alloy, 0.6f);
+        AddTube(b, At(0.395f, 0, z), At(0.418f, 0, z), 0.066f, 0.058f, 14, true);
+        SetPaint(b, copper, 0.7f);              // The mixture arrives through these pipes.
+        Vector3 feed[3] = { { 0.140f, 0.030f, 0.46f }, { 0.300f, 0.030f, 0.455f }, { 0.408f, 0.020f, 0.405f } };
+        AddPipe(b, feed, 3, 0.017f, 8);
+        SetPaint(b, steelGray, 0.8f);           // One rod for each pair of valves, in front.
+        AddTube(b, At(0.140f, 0, 0.250f), At(0.425f, 0, 0.292f), 0.007f, 0.007f, 6, false);
+        AddBox(b, At(0.432f, 0, 0.345f), At(0.016f, 0.018f, 0.125f));
+        for (int k = -1; k <= 1; k += 2) AddTube(b, At(0.418f, 0, z + 0.034f * (float)k), At(0.438f, 0, z + 0.034f * (float)k), 0.012f, 0.012f, 8, true);
+        SetPaint(b, white, 0.6f);
+        AddTube(b, At(0.385f, 0.055f, z + 0.02f), At(0.385f, 0.085f, z + 0.03f), 0.008f, 0.008f, 7, true);
+        SetPaint(b, wire, 0.4f);
+        AddTube(b, At(0.385f, 0.084f, z + 0.03f), At(0.120f, 0.060f, 0.50f), 0.0035f, 0.0035f, 4, false);
+        b->transform = saved;
+    }
+    // The mount, which never turns, with the oil pump and the magneto.
+    SetPaint(b, dark, 0.5f);
+    AddTube(b, At(0, 0, 0.55f), At(0, 0, 0.62f), 0.24f, 0.24f, 28, true);
+    AddTube(b, At(0, 0, 0.62f), At(0, 0, 0.78f), 0.040f, 0.036f, 14, true);
+    for (int i = 0; i < 4; i++) AddTube(b, Around(PI * (0.25f + 0.5f * (float)i), 0.22f, 0.62f), Around(PI * (0.25f + 0.5f * (float)i), 0.30f, 0.80f), 0.013f, 0.013f, 8, true);
+    SetPaint(b, brass, 0.6f);
+    AddTube(b, At(0.11f, 0.05f, 0.62f), At(0.11f, 0.05f, 0.73f), 0.040f, 0.040f, 14, true);
+    SetPaint(b, black, 0.5f);
+    AddCasting(b, At(-0.11f, 0.05f, 0.675f), At(0.085f, 0.10f, 0.11f), 0.014f);
 }
 
 // --- Jet engines -----------------------------------------------------------
@@ -353,9 +397,9 @@ void AddTurbine(MeshBuilder *b, const Turbine *t) {
         float a = ((float)i + 0.5f) / 16.0f * 2.0f * PI;
         bool open = a > CUT_FROM * DEG2RAD && a < CUT_TO * DEG2RAD;
         SetGlow(b, (Color){ 255, 150, 64, 255 }, 0.9f);
-        AddEllipsoid(b, Around(a, core * 0.67f, burnerAt + t->burner * 0.42f), At(core * 0.075f, core * 0.075f, t->burner * 0.22f), 6, 8);
+        AddEllipsoid(b, Around(a, core * 0.67f, burnerAt + t->burner * 0.42f), At(core * 0.075f, core * 0.075f, t->burner * 0.22f), t->plain ? 4 : 6, t->plain ? 5 : 8);
         SetPaint(b, black, 0.1f);
-        for (int k = 0; k < 3 && !open; k++) AddDisc(b, Around(a, core * 0.884f, burnerAt + t->burner * (0.32f + 0.17f * (float)k)), At(cosf(a), sinf(a), 0), core * 0.028f, 8);
+        for (int k = 0; k < 3 && !open && !t->plain; k++) AddDisc(b, Around(a, core * 0.884f, burnerAt + t->burner * (0.32f + 0.17f * (float)k)), At(cosf(a), sinf(a), 0), core * 0.028f, 8);
         SetPaint(b, brass, 0.7f);
         AddTube(b, Around(a, core * 0.62f, burnerAt + t->burner * 0.03f), Around(a, core * (open ? 0.98f : 1.10f), burnerAt + t->burner * 0.03f), core * 0.022f, core * 0.022f, 7, true);
     }
@@ -412,9 +456,9 @@ void AddTurbine(MeshBuilder *b, const Turbine *t) {
         SetPaint(b, i % 2 == 0 ? alloy : dark, 0.6f);
         AddTube(b, At(x, shelf, front), At(x, shelf, front + way * core * 0.42f), core * 0.105f, core * 0.090f, 14, true);
     }
-    AddFlange(b, core * 1.10f, compressorAt, core * 0.05f, 24, t->casing);
-    AddFlange(b, core * 1.15f, turbineAt, core * 0.05f, 28, MixColor(t->casing, bronze, 0.5f));
-    AddFlange(b, hot * 1.09f, tailAt, core * 0.05f, 28, MixColor(t->casing, burnt, 0.5f));
+    AddFlange(b, core * 1.10f, compressorAt, core * 0.05f, t->plain ? 8 : 24, t->casing);
+    AddFlange(b, core * 1.15f, turbineAt, core * 0.05f, t->plain ? 8 : 28, MixColor(t->casing, bronze, 0.5f));
+    AddFlange(b, hot * 1.09f, tailAt, core * 0.05f, t->plain ? 8 : 28, MixColor(t->casing, burnt, 0.5f));
 }
 
 // --- Helicopters -----------------------------------------------------------
@@ -730,20 +774,27 @@ void AddPilotSeat(MeshBuilder *b, Vector3 head, Color color, SeatKind kind) {
     AddBelts(b, head);
 }
 
-void AddSeatRow(MeshBuilder *b, int seats, float width, Color color) {
+void AddSeatRow(MeshBuilder *b, int seats, float width, Color color, bool plain) {
     float pitch = width / (float)seats;
     SetPaint(b, alloy, 0.5f);
     for (int side = -1; side <= 1; side += 2) AddBox(b, At(width * 0.33f * (float)side, 0.18f, 0), At(0.04f, 0.36f, 0.34f));
     for (int i = 0; i < seats; i++) {
         float x = -width * 0.5f + pitch * ((float)i + 0.5f);
         SetPaint(b, color, 0.15f);
+        if (plain) {
+            AddBox(b, At(x, 0.42f, -0.02f), At(pitch * 0.86f, 0.12f, 0.44f));
+            AddBox(b, At(x, 0.80f, 0.23f), At(pitch * 0.84f, 0.66f, 0.09f));
+            SetPaint(b, white, 0.15f);
+            AddQuad(b, At(x - pitch * 0.3f, 0.96f, 0.180f), At(x + pitch * 0.3f, 0.96f, 0.180f), At(x + pitch * 0.3f, 1.12f, 0.180f), At(x - pitch * 0.3f, 1.12f, 0.180f), At(0, 0, -1));
+            continue;
+        }
         AddCasting(b, At(x, 0.42f, -0.02f), At(pitch * 0.88f, 0.12f, 0.44f), 0.03f);
         AddCasting(b, At(x, 0.80f, 0.23f), At(pitch * 0.86f, 0.66f, 0.09f), 0.03f);
         SetPaint(b, white, 0.15f);      // The cloth of the headrest.
         AddBox(b, At(x, 1.04f, 0.183f), At(pitch * 0.60f, 0.16f, 0.012f));
     }
     SetPaint(b, dark, 0.4f);
-    for (int i = 0; i <= seats; i++) AddBox(b, At(-width * 0.5f + pitch * (float)i, 0.60f, 0.0f), At(0.04f, 0.05f, 0.38f));
+    for (int i = 0; i <= seats; i += plain ? seats : 1) AddBox(b, At(-width * 0.5f + pitch * (float)i, 0.60f, 0.0f), At(0.04f, 0.05f, 0.38f));
 }
 
 void AddStretcher(MeshBuilder *b) {
@@ -783,4 +834,84 @@ void AddStretcher(MeshBuilder *b) {
     AddEllipsoid(b, At(0.0f, 0.22f, -0.10f), At(0.065f, 0.065f, 0.05f), 6, 16);
     SetPaint(b, green, 0.5f);
     AddTube(b, At(0.0f, 0.22f, -0.68f), At(0.0f, 0.22f, -0.62f), 0.022f, 0.022f, 8, true);
+}
+
+// --- Cargo and airships ----------------------------------------------------
+
+void AddTruck(MeshBuilder *b, Color cab, Color bed) {
+    SetPaint(b, dark, 0.3f);
+    AddBox(b, At(0, 0.62f, 0), At(0.9f, 0.18f, 5.6f));
+    SetPaint(b, cab, 0.5f);
+    AddCasting(b, At(0, 1.12f, -2.35f), At(1.9f, 0.70f, 1.05f), 0.10f);
+    AddCasting(b, At(0, 1.42f, -1.20f), At(2.1f, 1.35f, 1.35f), 0.12f);
+    SetPaint(b, (Color){ 40, 58, 74, 255 }, 0.9f);
+    AddBox(b, At(0, 1.74f, -1.86f), At(1.7f, 0.46f, 0.06f));
+    for (int side = -1; side <= 1; side += 2) AddBox(b, At(1.04f * (float)side, 1.74f, -1.20f), At(0.05f, 0.44f, 0.80f));
+    SetPaint(b, bed, 0.2f);
+    AddCasting(b, At(0, 1.66f, 1.20f), At(2.2f, 1.75f, 3.30f), 0.18f);
+    SetPaint(b, ShadeColor(bed, 0.8f), 0.2f);
+    for (int i = 0; i < 5; i++) AddBox(b, At(0, 1.70f, -0.30f + 0.75f * (float)i), At(2.24f, 1.70f, 0.04f));
+    SetPaint(b, white, 0.8f);
+    for (int side = -1; side <= 1; side += 2) AddTube(b, At(0.68f * (float)side, 1.12f, -2.90f), At(0.68f * (float)side, 1.12f, -2.84f), 0.12f, 0.12f, 14, true);
+    for (int i = 0; i < 6; i++) {
+        float s = i % 2 == 0 ? 1.0f : -1.0f, z = i < 2 ? -2.05f : i < 4 ? 1.00f : 2.15f;
+        SetPaint(b, black, 0.2f);
+        AddTube(b, At(s * 0.78f, 0.48f, z), At(s * 1.08f, 0.48f, z), 0.48f, 0.48f, 22, true);
+        SetPaint(b, alloy, 0.4f);
+        AddTube(b, At(s * 1.07f, 0.48f, z), At(s * 1.10f, 0.48f, z), 0.22f, 0.20f, 14, true);
+    }
+}
+
+void AddCrate(MeshBuilder *b, Vector3 size, Color color) {
+    SetPaint(b, color, 0.15f);
+    AddBox(b, At(0, size.y * 0.5f, 0), At(size.x * 0.96f, size.y * 0.96f, size.z * 0.96f));
+    SetPaint(b, ShadeColor(color, 0.72f), 0.15f);
+    int slats = (int)ClampF(roundf(size.z / 0.9f), 2.0f, 8.0f);
+    for (int i = 0; i <= slats; i++) AddBox(b, At(0, size.y * 0.5f, (-0.48f + 0.96f * (float)i / (float)slats) * size.z), At(size.x, size.y, 0.10f));
+    for (int side = -1; side <= 1; side += 2) for (int k = 0; k < 2; k++) AddBox(b, At(size.x * 0.48f * (float)side, k == 0 ? 0.06f : size.y - 0.06f, 0), At(0.08f, 0.12f, size.z));
+}
+
+void AddBombLauncher(MeshBuilder *b, float length) {
+    SetPaint(b, alloy, 0.6f);
+    AddTube(b, At(0, 0, 0), At(0, 0, length), 0.12f, 0.12f, 20, true);
+    AddFlange(b, 0.34f, 0.10f, 0.07f, 12, iron);
+    AddFlange(b, 0.34f, length - 0.10f, 0.07f, 12, iron);
+    for (int i = 0; i < 8; i++) {
+        Matrix saved = Move(b, MatrixRotateZ((float)i * 45.0f * DEG2RAD));
+        SetPaint(b, iron, 0.5f);
+        AddBox(b, At(0.24f, 0, length * 0.5f), At(0.18f, 0.08f, length * 0.62f));
+        SetPaint(b, (Color){ 104, 112, 102, 255 }, 0.3f);
+        AddTube(b, At(0.50f, 0, length * 0.14f), At(0.50f, 0, length * 0.28f), 0.04f, 0.15f, 14, false);
+        AddTube(b, At(0.50f, 0, length * 0.28f), At(0.50f, 0, length * 0.70f), 0.15f, 0.15f, 14, false);
+        AddTube(b, At(0.50f, 0, length * 0.70f), At(0.50f, 0, length * 0.88f), 0.15f, 0.08f, 14, true);
+        SetPaint(b, brass, 0.4f);
+        AddTube(b, At(0.50f, 0, length * 0.31f), At(0.50f, 0, length * 0.33f), 0.153f, 0.153f, 14, false);
+        SetPaint(b, dark, 0.4f);
+        for (int k = 0; k < 4; k++) {
+            float a = PI * (0.25f + 0.5f * (float)k);
+            AddBox(b, At(0.50f + cosf(a) * 0.14f, sinf(a) * 0.14f, length * 0.83f), At(0.10f, 0.10f, length * 0.07f));
+        }
+        b->transform = saved;
+    }
+}
+
+void AddGasCell(MeshBuilder *b, float length, float front, float back) {
+    const Color skin = { 206, 192, 158, 255 };
+    enum { STEPS = 6, SIDES = 24 };
+    SetPaint(b, skin, 0.25f);
+    Vector2 edge[STEPS + 1];
+    for (int i = 0; i <= STEPS; i++) {
+        float t = (float)i / (float)STEPS, bulge = 1.0f - powf(fabsf(t * 2.0f - 1.0f), 6.0f) * 0.22f;
+        edge[i] = (Vector2){ t * length, Lerp(front, back, t) * bulge };
+    }
+    for (int i = 0; i < STEPS; i++) AddTube(b, At(0, 0, edge[i].x), At(0, 0, edge[i + 1].x), edge[i].y, edge[i + 1].y, SIDES, i == 0 || i == STEPS - 1);
+    // The net that passes the lift on to the frame.
+    SetPaint(b, (Color){ 150, 134, 104, 255 }, 0.2f);
+    float wide = (front + back) * 0.5f;
+    for (int i = 0; i < 12; i++) {
+        float a = (float)i / 12.0f * 2.0f * PI;
+        for (int k = 0; k < STEPS; k++) AddTube(b, Around(a, edge[k].y * 1.005f, edge[k].x), Around(a, edge[k + 1].y * 1.005f, edge[k + 1].x), wide * 0.006f, wide * 0.006f, 4, false);
+    }
+    SetPaint(b, brass, 0.5f);       // The valves, above.
+    AddTube(b, At(0, wide * 0.96f, length * 0.5f), At(0, wide * 1.04f, length * 0.5f), wide * 0.06f, wide * 0.05f, 14, true);
 }

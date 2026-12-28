@@ -5,9 +5,10 @@
 
 #include "mission.h"
 
-#define AUTOPILOT_STYLES 6
+#define AUTOPILOT_STYLES 12
+#define QUICK_STYLES 6              // The first ones look for the best time, and the rest take more care.
 
-typedef struct Autopilot { int phase, task, style; } Autopilot;
+typedef struct Autopilot { int phase, task, style, missed; } Autopilot;     // `missed` counts the attempts at one task.
 
 float GetClimbStick(const Flight *flight, float path);       // Where the stick must be to climb at this angle, in radians.
 PilotInput FlyAutopilot(Autopilot *pilot, const Mission *mission, const World *world, const Flight *flight);

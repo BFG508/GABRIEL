@@ -1,22 +1,18 @@
-// The pieces of every aircraft in the hangar and their stories. To add a piece,
+// The pieces of the first aircraft in the hangar and their stories. The later
+// ones are in kit_jets.c, kit_giants.c and kit_classics.c. To add a piece,
 // write it in the list of its aircraft, and then the rules that find its
 // triangles or the function that builds it.
 #include <math.h>
 #include <stddef.h>
 
-#include "kit.h"
-#include "machinery.h"
+#include "kit_rules.h"
 
-#define ANY 0.0f, 99.0f, -99.0f, 99.0f, -99.0f, 99.0f
-#define KIND(name) (1U << SHAPE_##name)
-#define HULL(number) (1U << (SHAPE_HULL + (number)))       // The first hull of the model is 0.
-
-static void AddSeats(MeshBuilder *b, const ShapeLog *log, Color color, SeatKind kind) {
+void AddSeats(MeshBuilder *b, const ShapeLog *log, Color color, SeatKind kind) {
     b->transform = MatrixIdentity();
     for (int i = 0; i < log->seatCount; i++) AddPilotSeat(b, log->seats[i], color, kind);
 }
 
-static void Place(MeshBuilder *b, float x, float y, float z, float scale) { b->transform = MatrixMultiply(MatrixScale(scale, scale, scale), MatrixTranslate(x, y, z)); }
+void Place(MeshBuilder *b, float x, float y, float z, float scale) { b->transform = MatrixMultiply(MatrixScale(scale, scale, scale), MatrixTranslate(x, y, z)); }
 
 // --- Cessna 172 ------------------------------------------------------------
 
@@ -195,7 +191,7 @@ static const KitRule spitfireRules[] = {
 
 static void AddSpitfireMachines(MeshBuilder *pieces, const ShapeLog *log) {
     Place(&pieces[SPITFIRE_ENGINE], 0.0f, 0.05f, -3.24f, 1.06f);
-    AddVeeEngine(&pieces[SPITFIRE_ENGINE]);
+    AddVeeEngine(&pieces[SPITFIRE_ENGINE], 6);
     MeshBuilder *guns = &pieces[SPITFIRE_GUNS];
     for (int side = -1; side <= 1; side += 2) {
         float s = (float)side;
@@ -391,7 +387,7 @@ static void AddA320Machines(MeshBuilder *pieces, const ShapeLog *log) {
     for (int row = 0; row < 26; row++) {
         for (int side = -1; side <= 1; side += 2) {
             Place(&pieces[A320_SEATS], 1.02f * (float)side, -0.62f, -12.6f + 0.84f * (float)row, 1.0f);
-            AddSeatRow(&pieces[A320_SEATS], 3, 1.46f, row < 3 ? (Color){ 40, 48, 72, 255 } : (Color){ 44, 92, 158, 255 });
+            AddSeatRow(&pieces[A320_SEATS], 3, 1.46f, row < 3 ? (Color){ 40, 48, 72, 255 } : (Color){ 44, 92, 158, 255 }, false);
         }
     }
     MeshBuilder *seats = &pieces[A320_SEATS];      // The floor of the cabin.
@@ -548,4 +544,11 @@ static const KitDef kits[AIRCRAFT_COUNT] = {
         .pieces = h145Pieces, .pieceCount = H145_COUNT, .rules = h145Rules, .ruleCount = COUNT_OF(h145Rules), .cuts = { 2.6f, 7.1f }, .cutCount = 2, .frameGap = 0.70f, .openFrom = -2.5f, .openTo = 2.3f, .lining = { 92, 98, 104, 255 }, .addMachines = AddH145Machines },
 };
 
-const KitDef *GetKitDef(AircraftId id) { return &kits[(int)id >= 0 && id < AIRCRAFT_COUNT ? id : AIRCRAFT_CESSNA]; }
+const KitDef *GetKitDef(AircraftId id) {
+    static const KitDef *const others[AIRCRAFT_COUNT] = {       // Those of the other files.
+        [AIRCRAFT_FOKKER] = &fokkerKit, [AIRCRAFT_TYPHOON] = &typhoonKit, [AIRCRAFT_TOMCAT] = &tomcatKit, [AIRCRAFT_BERKUT] = &berkutKit, [AIRCRAFT_B2] = &b2Kit, [AIRCRAFT_FALCON] = &falconKit, [AIRCRAFT_CONCORDE] = &concordeKit, [AIRCRAFT_TU144] = &tu144Kit,
+        [AIRCRAFT_BELUGA] = &belugaKit, [AIRCRAFT_JUMBO] = &jumboKit, [AIRCRAFT_MRIYA] = &mriyaKit, [AIRCRAFT_MI26] = &mi26Kit, [AIRCRAFT_HINDENBURG] = &hindenburgKit,
+    };
+    if ((int)id < 0 || id >= AIRCRAFT_COUNT) id = AIRCRAFT_CESSNA;
+    return others[id] != NULL ? others[id] : &kits[id];
+}

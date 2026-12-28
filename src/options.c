@@ -1,5 +1,7 @@
 #include "options.h"
 
+#include <math.h>
+
 #include "core.h"
 #include "pace.h"
 #include "render.h"
@@ -47,4 +49,9 @@ bool ChooseQuality(const float *seconds, float period, int *quality) {
         (*quality)++;
     }
     return true;
+}
+
+bool DidPixelsHelp(float workBefore, float shareBefore, float workNow, float shareNow) {
+    float fewer = 1.0f - (shareNow * shareNow) / fmaxf(shareBefore * shareBefore, 0.0001f), saved = 1.0f - workNow / fmaxf(workBefore, 0.00001f);
+    return saved > fewer * 0.35f;
 }

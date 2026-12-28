@@ -145,6 +145,7 @@ void ForgetPace(void) {
     started = shown = GetTime();
 }
 
+void ForgetFrameWork(void) { pace.work = 0.0f; }
 float GetFrameWork(void) { return pace.work; }
 float GetScreenPeriod(void) { return pace.period; }
 float GetWantedPeriod(void) { return limit > 0 ? 1.0f / (float)limit : pace.period; }

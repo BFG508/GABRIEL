@@ -7,7 +7,7 @@
 #include "shaders.h"
 #include "terrain.h"
 
-#define MAX_PARTICLES 900
+#define MAX_PARTICLES 1600
 #define CLOUD_CELL 2700.0f
 #define CLOUD_REACH 5
 #define MAX_PUFFS 1400
@@ -261,6 +261,16 @@ void AddExplosion(Vector3 position, Vector3 velocity, bool onWater) {
     }
 }
 
+void AddWaterDrop(Vector3 position, Vector3 velocity) {
+    for (int i = 0; i < 110; i++) {
+        float late = RngFloat(&rng);
+        Vector3 start = Vector3Add(position, Vector3Scale(velocity, -0.5f * late));
+        AddParticle((Particle){ .position = Vector3Add(start, (Vector3){ RngRange(&rng, -1.5f, 1.5f), -3.0f, RngRange(&rng, -1.5f, 1.5f) }),
+                                .velocity = Vector3Add(Vector3Scale(velocity, 0.75f), Vector3Add(RandomVector(3.0f), (Vector3){ 0, -6.0f, 0 })), .life = RngRange(&rng, 2.0f, 4.0f),
+                                .startSize = 1.0f, .endSize = RngRange(&rng, 5.0f, 11.0f), .drag = 0.7f, .rise = -11.0f, .color = { 214, 232, 244, 150 } });
+    }
+}
+
 void AddRingBurst(Vector3 center, Vector3 normal, float radius) {
     Vector3 side = Vector3Normalize(Vector3CrossProduct(normal, fabsf(normal.y) > 0.9f ? (Vector3){ 1, 0, 0 } : (Vector3){ 0, 1, 0 }));
     Vector3 up = Vector3CrossProduct(side, normal);
@@ -316,6 +326,33 @@ static void EmitFromAircraft(const World *world, const Flight *flight, const Air
     }
 }
 
+// What happens on the ground: signal smoke next to people in trouble, and fires.
+static void EmitFromObject(const WorldObject *object, Vector3 aircraft) {
+    float chance = RngFloat(&rng);
+    if (object->type == OBJECT_CLIMBER || object->type == OBJECT_RAFT) {
+        if (chance > 0.35f || object->over) return;
+        bool raft = object->type == OBJECT_RAFT;
+        AddParticle((Particle){ .position = ObjectToWorld(object, raft ? (Vector3){ 1.9f, 0.7f, 1.2f } : (Vector3){ -2.6f, 0.3f, 1.4f }), .velocity = { RngRange(&rng, -0.3f, 0.3f), 3.0f, RngRange(&rng, -0.3f, 0.3f) },
+                                .life = 6.0f, .startSize = 0.4f, .endSize = 4.5f, .drag = 0.3f, .color = { 255, 120, 60, 170 } });
+    }
+    if (object->type != OBJECT_FIRE || Vector3Distance(object->position, aircraft) > 6000.0f) return;
+    float a = RngFloat(&rng) * 2.0f * PI, r = sqrtf(RngFloat(&rng)) * 22.0f;
+    Vector3 place = { object->position.x + cosf(a) * r, object->position.y + 1.0f, object->position.z + sinf(a) * r };
+    if (object->over) {     // Steam.
+        if (chance < 0.12f) AddParticle((Particle){ .position = place, .velocity = { 0, 4.0f, 0 }, .life = 6.0f, .startSize = 2.0f, .endSize = 11.0f, .drag = 0.3f, .color = { 232, 234, 238, 110 } });
+        return;
+    }
+    if (chance < 0.75f) {
+        AddParticle((Particle){ .position = place, .velocity = { RngRange(&rng, -1.0f, 1.0f), RngRange(&rng, 5.0f, 9.0f), RngRange(&rng, -1.0f, 1.0f) }, .life = RngRange(&rng, 0.7f, 1.5f),
+                                .startSize = RngRange(&rng, 16.0f, 28.0f), .endSize = 5.0f, .drag = 0.4f, .rise = 3.0f, .color = chance < 0.3f ? (Color){ 255, 206, 110, 230 } : (Color){ 255, 128, 40, 220 }, .look = SPRITE_GLOW });
+    }
+    if (chance > 0.82f) {
+        unsigned char shade = (unsigned char)RngRange(&rng, 46.0f, 84.0f);
+        AddParticle((Particle){ .position = Vector3Add(place, (Vector3){ 0, 6.0f, 0 }), .velocity = { 0, RngRange(&rng, 8.0f, 13.0f), 0 }, .life = RngRange(&rng, 7.0f, 11.0f),
+                                .startSize = 9.0f, .endSize = RngRange(&rng, 34.0f, 55.0f), .drag = 0.10f, .color = { shade, shade, shade, 205 } });
+    }
+}
+
 void UpdateEffects(const World *world, const Flight *flight, const AircraftPose *pose, float dt) {
     for (int i = 0; i < MAX_PARTICLES; i++) {
         Particle *p = &particles[i];
@@ -333,12 +370,8 @@ void UpdateEffects(const World *world, const Flight *flight, const AircraftPose 
     while (emitTimer > 1.0f / 40.0f) {
         emitTimer -= 1.0f / 40.0f;
         if (flight != NULL && flight->crash == CRASH_NONE) EmitFromAircraft(world, flight, pose);
-        for (int i = 0; i < world->objectCount; i++) {      // Signal smoke next to people in trouble.
-            const WorldObject *object = &world->objects[i];
-            if (object->type != OBJECT_CLIMBER || RngFloat(&rng) > 0.35f) continue;
-            AddParticle((Particle){ .position = ObjectToWorld(object, (Vector3){ -2.6f, 0.3f, 1.4f }), .velocity = { RngRange(&rng, -0.3f, 0.3f), 3.0f, RngRange(&rng, -0.3f, 0.3f) },
-                                    .life = 6.0f, .startSize = 0.4f, .endSize = 4.5f, .drag = 0.3f, .color = { 255, 120, 60, 170 } });
-        }
+        Vector3 near = flight != NULL ? flight->position : Vector3Zero();
+        for (int i = 0; i < world->objectCount; i++) EmitFromObject(&world->objects[i], near);
     }
 }
 

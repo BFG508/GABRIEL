@@ -1,4 +1,4 @@
-# Push a tag such as v2.0.0 to build the four files and prepare a release.
+# Push a tag such as v2.1.0 to build the eight files and prepare a release.
 # The release stays as a draft until you publish it on GitHub.
 #
 # It needs two repository secrets. Without them it stops before building.
@@ -35,7 +35,7 @@ jobs:
     needs: key
     if: needs.key.outputs.ready == 'true'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -45,8 +45,8 @@ jobs:
           persist-credentials: false
       - name: Compare the tag with the version of the game
         run: |
-          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/AndroidManifest.xml)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but android/AndroidManifest.xml says $version"; exit 1; }
+          version=$(tr -d '[:space:]' < VERSION)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but the file VERSION says $version"; exit 1; }
       - run: bash .github/checks.sh
       # No cache: a release starts from nothing.
       - uses: ./.github/actions/setup-build
@@ -63,13 +63,16 @@ jobs:
           mkdir -p android/signing
           printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/signing/release.jks
           printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n' > android/signing/password.txt
-      - name: Build the four files
+      - name: Build the eight files
         run: C:/raylib/w64devkit/bin/make -j4 release
       - name: Remove the signing key
         if: always()
         run: rm -rf android/signing
       - name: Write the checksums
-        run: cd dist && sha256sum --text GABRIEL.exe GABRIEL.x86_64 GABRIEL.aarch64 GABRIEL.apk | tee SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum --text GABRIEL.exe GABRIEL.x86_64 GABRIEL.aarch64 GABRIEL.apk \
+            GABRIEL-Historical.exe GABRIEL-Historical.x86_64 GABRIEL-Historical.aarch64 GABRIEL-Historical.apk | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gabriel-release
@@ -90,4 +93,19 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --name gabriel-release --dir dist
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "GABRIEL ${GITHUB_REF_NAME#v}" --generate-notes
+      - name: Prepare the draft
+        run: |
+          cat > notes.md <<'NOTES'
+          Each system has two files, and the game is the same in both. They keep the same times.
+
+          - `GABRIEL` leaves the fins of the Hindenburg without a flag. Take this one if you are not sure.
+          - `GABRIEL-Historical` shows the swastikas that the real one had in 1936, only as history. Some countries restrict this symbol.
+
+          | System | Usual edition | Historical edition |
+          |:---|:---|:---|
+          | Windows | `GABRIEL.exe` | `GABRIEL-Historical.exe` |
+          | Linux on a PC | `GABRIEL.x86_64` | `GABRIEL-Historical.x86_64` |
+          | Linux on ARM | `GABRIEL.aarch64` | `GABRIEL-Historical.aarch64` |
+          | Android | `GABRIEL.apk` | `GABRIEL-Historical.apk` |
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "GABRIEL ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes

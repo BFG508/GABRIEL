@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "canvas.h"
 #include "core.h"
@@ -9,6 +10,7 @@
 #include "shaders.h"
 
 #if defined(PLATFORM_ANDROID)
+#include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #else
 #include "external/glad.h"
@@ -31,45 +33,100 @@ static Texture2D snapshot;
 static bool snapshotReady;
 
 // --- Several samples per pixel ---------------------------------------------
-// OpenGL ES 2.0 has no such thing, so phones smooth the edges with a filter.
+// Every computer has them. OpenGL ES 2.0 does not, but almost every phone offers
+// them: as an extension that costs nearly nothing, because the chip resolves each
+// tile by itself, or with the functions of OpenGL ES 3. The others use a filter.
 
 #if defined(PLATFORM_ANDROID)
-static bool PrepareSamples(int width, int height, int samples) { (void)width; (void)height; (void)samples; return false; }
-static unsigned int GetSamplesId(void) { return 0; }
-static void ResolveSamples(void) {}
-static void UnloadSamples(void) {}
+#define GL_READ_FRAMEBUFFER 0x8CA8
+#define GL_DRAW_FRAMEBUFFER 0x8CA9
+#define GL_RGBA8 0x8058
+#define GL_DEPTH_COMPONENT24 0x81A6
+#define GL_MAX_SAMPLES 0x8D57       // The extension uses the same number.
+static void (GL_APIENTRY *storeSamples)(GLenum target, GLsizei samples, GLenum format, GLsizei width, GLsizei height);
+static void (GL_APIENTRY *attachSamples)(GLenum target, GLenum attachment, GLenum textureTarget, GLuint texture, GLint level, GLsizei samples);    // NULL without the extension.
+static void (GL_APIENTRY *copySamples)(GLint x0, GLint y0, GLint x1, GLint y1, GLint toX0, GLint toY0, GLint toX1, GLint toY1, GLbitfield mask, GLenum filter);
+static void (GL_APIENTRY *forgetSamples)(GLenum target, GLsizei count, const GLenum *attachments);
+static GLenum deepFormat = GL_DEPTH_COMPONENT16;
+
+static bool HasExtension(const char *name) {
+    const char *all = (const char *)glGetString(GL_EXTENSIONS);
+    return all != NULL && strstr(all, name) != NULL;
+}
+
+// `eglGetProcAddress` returns a pointer to any function, so each one is copied to its own type.
+static void FindSamples(void) {
+    static bool looked;
+    if (looked) return;
+    looked = true;
+    const char *version = (const char *)glGetString(GL_VERSION);
+    bool newer = version != NULL && strstr(version, "OpenGL ES 3") != NULL;
+    if (newer || HasExtension("GL_OES_depth24")) deepFormat = GL_DEPTH_COMPONENT24;
+    if (HasExtension("GL_EXT_discard_framebuffer")) *(void (**)(void))&forgetSamples = eglGetProcAddress("glDiscardFramebufferEXT");
+    if (HasExtension("GL_EXT_multisampled_render_to_texture")) {
+        *(void (**)(void))&storeSamples = eglGetProcAddress("glRenderbufferStorageMultisampleEXT");
+        *(void (**)(void))&attachSamples = eglGetProcAddress("glFramebufferTexture2DMultisampleEXT");
+        if (storeSamples != NULL && attachSamples != NULL) return;
+    }
+    storeSamples = NULL;
+    attachSamples = NULL;
+    if (!newer) return;
+    *(void (**)(void))&storeSamples = eglGetProcAddress("glRenderbufferStorageMultisample");
+    *(void (**)(void))&copySamples = eglGetProcAddress("glBlitFramebuffer");
+}
+
+static bool CanSample(void) { FindSamples(); return storeSamples != NULL && (attachSamples != NULL || copySamples != NULL); }
+static bool ResolvesAlone(void) { return attachSamples != NULL; }
+static void AttachSamples(GLuint texture, int samples) { attachSamples(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0, samples); }
+static void ForgetDepth(void) { static const GLenum depth = GL_DEPTH_ATTACHMENT; if (forgetSamples != NULL) forgetSamples(GL_FRAMEBUFFER, 1, &depth); }
 #else
-static GLuint samplesId, samplesColor, samplesDepth;
+#define deepFormat GL_DEPTH_COMPONENT24
+#define storeSamples glRenderbufferStorageMultisample
+#define copySamples glBlitFramebuffer
+static bool CanSample(void) { return storeSamples != NULL && copySamples != NULL; }
+static bool ResolvesAlone(void) { return false; }
+static void AttachSamples(GLuint texture, int samples) { (void)texture; (void)samples; }
+static void ForgetDepth(void) {}
+#endif
+
+bool HasCheapSamples(void) { return CanSample() && ResolvesAlone(); }
+
+static GLuint samplesId, samplesColor, samplesDepth, samplesImage;
 static int samplesWidth, samplesHeight, samplesCount;
 
 static void UnloadSamples(void) {
     if (samplesId != 0) glDeleteFramebuffers(1, &samplesId);
     if (samplesColor != 0) glDeleteRenderbuffers(1, &samplesColor);
     if (samplesDepth != 0) glDeleteRenderbuffers(1, &samplesDepth);
-    samplesId = samplesColor = samplesDepth = 0;
+    samplesId = samplesColor = samplesDepth = samplesImage = 0;
     samplesWidth = samplesHeight = samplesCount = 0;
 }
 
 static bool PrepareSamples(int width, int height, int samples) {
-    if (glRenderbufferStorageMultisample == NULL || glBlitFramebuffer == NULL) return false;
+    if (!CanSample()) return false;
     GLint most = 0;
     glGetIntegerv(GL_MAX_SAMPLES, &most);
     if (samples > most) samples = most;
-    if (samplesWidth == width && samplesHeight == height && samplesCount == samples) return samplesId != 0;
+    if (samples < 2) return false;
+    if (samplesWidth == width && samplesHeight == height && samplesCount == samples && samplesImage == image.texture.id) return samplesId != 0;
     UnloadSamples();
     samplesWidth = width;
     samplesHeight = height;
     samplesCount = samples;
-    glGenRenderbuffers(1, &samplesColor);
-    glBindRenderbuffer(GL_RENDERBUFFER, samplesColor);
-    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, width, height);
+    samplesImage = image.texture.id;
     glGenRenderbuffers(1, &samplesDepth);
     glBindRenderbuffer(GL_RENDERBUFFER, samplesDepth);
-    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, width, height);
+    storeSamples(GL_RENDERBUFFER, samples, deepFormat, width, height);
+    if (!ResolvesAlone()) {
+        glGenRenderbuffers(1, &samplesColor);
+        glBindRenderbuffer(GL_RENDERBUFFER, samplesColor);
+        storeSamples(GL_RENDERBUFFER, samples, GL_RGBA8, width, height);
+    }
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
     glGenFramebuffers(1, &samplesId);
     glBindFramebuffer(GL_FRAMEBUFFER, samplesId);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, samplesColor);
+    if (ResolvesAlone()) AttachSamples(image.texture.id, samples);
+    else glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, samplesColor);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, samplesDepth);
     bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -80,14 +137,13 @@ static bool PrepareSamples(int width, int height, int samples) {
     return complete;
 }
 
-static unsigned int GetSamplesId(void) { return samplesId; }
-
 static void ResolveSamples(void) {
+    ForgetDepth();
+    if (ResolvesAlone()) return;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, samplesId);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, image.id);
-    glBlitFramebuffer(0, 0, usedWidth, usedHeight, 0, 0, usedWidth, usedHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    copySamples(0, 0, usedWidth, usedHeight, 0, 0, usedWidth, usedHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 }
-#endif
 
 // --- Scene -----------------------------------------------------------------
 
@@ -110,6 +166,7 @@ void BeginSceneTarget(int lines, float share, int samples) {
         return;
     }
     if (image.id == 0 || image.texture.width != width || image.texture.height != height) {
+        UnloadSamples();
         if (image.id != 0) UnloadRenderTexture(image);
         image = LoadRenderTexture(width, height);
         SetTextureFilter(image.texture, TEXTURE_FILTER_BILINEAR);
@@ -117,7 +174,7 @@ void BeginSceneTarget(int lines, float share, int samples) {
     }
     finish = samples > 1 && PrepareSamples(width, height, samples) ? FINISH_SAMPLES : samples > 0 ? FINISH_FILTER : FINISH_PLAIN;
     RenderTexture2D target = image;
-    if (finish == FINISH_SAMPLES) target.id = GetSamplesId();
+    if (finish == FINISH_SAMPLES) target.id = samplesId;
     BeginTextureMode(target);
     rlViewport(0, 0, usedWidth, usedHeight);
 }
@@ -139,12 +196,12 @@ void EndSceneTarget(void) {
 }
 
 void UnloadTargets(void) {
+    UnloadSamples();
     if (image.id != 0) UnloadRenderTexture(image);
     if (snapshot.id != 0) UnloadTexture(snapshot);
     image = (RenderTexture2D){ 0 };
     snapshot = (Texture2D){ 0 };
     snapshotReady = false;
-    UnloadSamples();
 }
 
 // --- Snapshots -------------------------------------------------------------

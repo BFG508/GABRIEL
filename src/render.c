@@ -42,7 +42,10 @@ static Atmosphere atmosphere;
 static Texture2D noiseTexture;
 static RenderTexture2D shadowTarget;
 static Mesh skyMesh;
-static Material litMaterial, terrainMaterial, treeMaterial, fadingTreeMaterial, waterMaterial, skyMaterial, depthMaterial;
+static Material litMaterial, stageMaterial, terrainMaterial, treeMaterial, fadingTreeMaterial, waterMaterial, skyMaterial, depthMaterial;
+static ShaderId lit = SHADER_LIT;   // The one in use: a stage may have a better one.
+static RenderTexture2D stageShadow; // A finer shadow map for the stage, while the quality has a coarser one.
+static bool plainStage;             // This device cannot even keep up with one aircraft.
 static bool ready, patient;
 static float ringsShown, ringsClock;   // How many rings of the course have appeared, and when.
 
@@ -57,26 +60,41 @@ static Atmosphere GetAtmosphere(const World *world) {
     Atmosphere a = { .exposure = 0.80f };
     switch (world->timeOfDay) {
         case TIME_MORNING:
-            a = (Atmosphere){ DirectionFrom(17.0f, 75.0f), { 3.4f, 2.45f, 1.55f }, { 0.42f, 0.52f, 0.72f }, { 0.20f, 0.17f, 0.15f }, { 0.13f, 0.27f, 0.58f }, { 0.86f, 0.74f, 0.62f }, 15000.0f, 0.45f, 0.0f, 0.0f, 0.85f, 0.15f };
+            a = (Atmosphere){ DirectionFrom(17.0f, 75.0f), { 3.4f, 2.45f, 1.55f }, { 0.42f, 0.52f, 0.72f }, { 0.20f, 0.17f, 0.15f }, { 0.13f, 0.27f, 0.58f }, { 0.86f, 0.74f, 0.62f }, 15000.0f, 0.45f, 0.0f, 0.0f, 0.85f, 0.15f, 0.0f };
             break;
         case TIME_SUNSET:
-            a = (Atmosphere){ DirectionFrom(9.0f, 290.0f), { 3.6f, 1.75f, 0.75f }, { 0.36f, 0.36f, 0.54f }, { 0.17f, 0.12f, 0.12f }, { 0.12f, 0.17f, 0.42f }, { 0.95f, 0.50f, 0.28f }, 15000.0f, 0.55f, 0.0f, 0.0f, 0.90f, 0.75f };
+            a = (Atmosphere){ DirectionFrom(9.0f, 290.0f), { 3.6f, 1.75f, 0.75f }, { 0.36f, 0.36f, 0.54f }, { 0.17f, 0.12f, 0.12f }, { 0.12f, 0.17f, 0.42f }, { 0.95f, 0.50f, 0.28f }, 15000.0f, 0.55f, 0.0f, 0.0f, 0.90f, 0.75f, 0.0f };
             break;
         case TIME_NIGHT:
-            a = (Atmosphere){ DirectionFrom(38.0f, 150.0f), { 0.34f, 0.42f, 0.62f }, { 0.070f, 0.095f, 0.165f }, { 0.030f, 0.035f, 0.050f }, { 0.006f, 0.012f, 0.040f }, { 0.040f, 0.060f, 0.115f }, 14000.0f, 0.25f, 1.0f, 1.0f, 1.25f, 1.0f };
+            a = (Atmosphere){ DirectionFrom(38.0f, 150.0f), { 0.34f, 0.42f, 0.62f }, { 0.070f, 0.095f, 0.165f }, { 0.030f, 0.035f, 0.050f }, { 0.006f, 0.012f, 0.040f }, { 0.040f, 0.060f, 0.115f }, 14000.0f, 0.25f, 1.0f, 1.0f, 1.25f, 1.0f, 0.0f };
             break;
         case TIME_STORM:
-            a = (Atmosphere){ DirectionFrom(48.0f, 120.0f), { 0.55f, 0.56f, 0.60f }, { 0.34f, 0.39f, 0.46f }, { 0.13f, 0.14f, 0.14f }, { 0.14f, 0.17f, 0.22f }, { 0.34f, 0.38f, 0.43f }, 8000.0f, 1.0f, 0.0f, 0.0f, 0.95f, 0.85f };
+            a = (Atmosphere){ DirectionFrom(48.0f, 120.0f), { 0.55f, 0.56f, 0.60f }, { 0.34f, 0.39f, 0.46f }, { 0.13f, 0.14f, 0.14f }, { 0.14f, 0.17f, 0.22f }, { 0.34f, 0.38f, 0.43f }, 8000.0f, 1.0f, 0.0f, 0.0f, 0.95f, 0.85f, 0.0f };
             break;
         case TIME_SNOWFALL:
-            a = (Atmosphere){ DirectionFrom(35.0f, 140.0f), { 0.95f, 0.96f, 1.02f }, { 0.52f, 0.58f, 0.68f }, { 0.30f, 0.32f, 0.36f }, { 0.38f, 0.45f, 0.54f }, { 0.62f, 0.67f, 0.74f }, 7500.0f, 0.95f, 0.0f, 0.0f, 0.90f, 0.55f };
+            a = (Atmosphere){ DirectionFrom(35.0f, 140.0f), { 0.95f, 0.96f, 1.02f }, { 0.52f, 0.58f, 0.68f }, { 0.30f, 0.32f, 0.36f }, { 0.38f, 0.45f, 0.54f }, { 0.62f, 0.67f, 0.74f }, 7500.0f, 0.95f, 0.0f, 0.0f, 0.90f, 0.55f, 0.0f };
             break;
         case TIME_NOON: case TIME_COUNT: default:
-            a = (Atmosphere){ DirectionFrom(50.0f, 130.0f), { 3.1f, 2.85f, 2.45f }, { 0.46f, 0.62f, 0.86f }, { 0.26f, 0.23f, 0.18f }, { 0.09f, 0.24f, 0.60f }, { 0.56f, 0.72f, 0.90f }, 17000.0f, 0.35f, 0.0f, 0.0f, 0.78f, 0.0f };
+            a = (Atmosphere){ DirectionFrom(50.0f, 130.0f), { 3.1f, 2.85f, 2.45f }, { 0.46f, 0.62f, 0.86f }, { 0.26f, 0.23f, 0.18f }, { 0.09f, 0.24f, 0.60f }, { 0.56f, 0.72f, 0.90f }, 17000.0f, 0.35f, 0.0f, 0.0f, 0.78f, 0.0f, 0.0f };
             break;
     }
     if (world->map == MAP_CANYON && world->timeOfDay == TIME_NOON) a.horizonColor = (Vector3){ 0.74f, 0.74f, 0.74f };
     if (world->weather.visibility > 0.0f) a.visibility = world->weather.visibility;
+    return a;
+}
+
+// Above most of the air there is no haze, and by day the sky turns black.
+static float GetVisibility(float altitude) { return Lerp(atmosphere.visibility, fmaxf(atmosphere.visibility, 90000.0f), SmoothStep(4000.0f, 24000.0f, altitude)); }
+
+static Atmosphere GetAtmosphereAt(float altitude) {
+    Atmosphere a = atmosphere;
+    float thin = SmoothStep(5000.0f, 24000.0f, altitude);
+    a.visibility = GetVisibility(altitude);
+    a.depth = thin;
+    a.horizonColor = Vector3Lerp(a.horizonColor, Vector3Scale((Vector3){ 0.42f, 0.62f, 0.92f }, fminf(Vector3Length(a.sunColor) * 0.3f, 1.0f)), thin * 0.75f);
+    a.zenithColor = Vector3Lerp(a.zenithColor, Vector3Scale(a.zenithColor, 0.03f), thin);
+    a.cloudCover *= 1.0f - SmoothStep(7000.0f, 12000.0f, altitude);
+    a.stars = fmaxf(a.stars, SmoothStep(0.55f, 1.0f, thin) * 0.8f);
     return a;
 }
 
@@ -159,8 +177,14 @@ static void FreeMaterial(Material *material) {
     *material = (Material){ 0 };
 }
 
+static void FreeStage(void) {
+    if (stageShadow.id != 0) UnloadRenderTexture(stageShadow);
+    stageShadow = (RenderTexture2D){ 0 };
+}
+
 static void FreeQualityResources(void) {
     FreeMaterial(&litMaterial);
+    FreeMaterial(&stageMaterial);
     FreeMaterial(&terrainMaterial);
     FreeMaterial(&treeMaterial);
     FreeMaterial(&fadingTreeMaterial);
@@ -169,7 +193,15 @@ static void FreeQualityResources(void) {
     FreeMaterial(&depthMaterial);
     if (shadowTarget.id != 0) UnloadRenderTexture(shadowTarget);
     shadowTarget = (RenderTexture2D){ 0 };
+    FreeStage();
     UnloadGameShaders();
+}
+
+static RenderTexture2D LoadShadowTarget(int size) {
+    RenderTexture2D made = LoadRenderTexture(size, size);
+    SetTextureFilter(made.texture, TEXTURE_FILTER_POINT);
+    SetTextureWrap(made.texture, TEXTURE_WRAP_CLAMP);
+    return made;
 }
 
 static bool LoadQualityResources(void) {
@@ -177,11 +209,10 @@ static bool LoadQualityResources(void) {
     bool ok = LoadGameShaders(s->shadowTaps, s->detail);
     rlTextureParameters(noiseTexture.id, RL_TEXTURE_FILTER_ANISOTROPIC, s->sharpness);
     if (s->shadowSize > 0) {
-        shadowTarget = LoadRenderTexture(s->shadowSize, s->shadowSize);
-        SetTextureFilter(shadowTarget.texture, TEXTURE_FILTER_POINT);
-        SetTextureWrap(shadowTarget.texture, TEXTURE_WRAP_CLAMP);
+        shadowTarget = LoadShadowTarget(s->shadowSize);
     }
     litMaterial = MakeMaterial(SHADER_LIT);
+    stageMaterial = MakeMaterial(GetGameShader(SHADER_STAGE).id != 0 ? SHADER_STAGE : SHADER_LIT);
     terrainMaterial = MakeMaterial(SHADER_TERRAIN);
     treeMaterial = MakeMaterial(SHADER_TREE);
     fadingTreeMaterial = MakeMaterial(SHADER_TREE_FADE);
@@ -240,6 +271,8 @@ void SetRenderLines(int lines) { sceneLines = lines; }
 void SetRenderPatience(bool on) { patient = on; }
 
 void ClearScene(void) {
+    FreeStage();
+    plainStage = false;
     ForgetTrees();
     FreeTerrain();
     ClearEffects();
@@ -273,11 +306,13 @@ void PrepareScene(const World *world, Vector3 start) {
 
 // --- Passes ----------------------------------------------------------------
 
+static float GetShadowSize(void) { return fmaxf(lit == SHADER_STAGE ? (float)stageShadow.texture.width : (float)settings[current].shadowSize, 1.0f); }
+
 static Matrix GetShadowMatrix(Vector3 focus, float reach) {
     Vector3 up = fabsf(atmosphere.sunDirection.y) > 0.95f ? (Vector3){ 0, 0, 1 } : (Vector3){ 0, 1, 0 };
     // Snap to whole texels so that edges do not crawl while flying.
     Vector3 right = Vector3Normalize(Vector3CrossProduct(up, atmosphere.sunDirection)), top = Vector3CrossProduct(atmosphere.sunDirection, right);
-    float texel = 2.0f * reach / (float)settings[current].shadowSize;
+    float texel = 2.0f * reach / GetShadowSize();
     float r = Vector3DotProduct(focus, right), t = Vector3DotProduct(focus, top);
     focus = Vector3Add(focus, Vector3Scale(right, floorf(r / texel) * texel - r));
     focus = Vector3Add(focus, Vector3Scale(top, floorf(t / texel) * texel - t));
@@ -286,15 +321,15 @@ static Matrix GetShadowMatrix(Vector3 focus, float reach) {
 }
 
 static void DrawDepthMesh(Mesh mesh, Matrix transform) { DrawMesh(mesh, depthMaterial, transform); }
-static void DrawLitMesh(Mesh mesh, Matrix transform) { DrawMesh(mesh, litMaterial, transform); }
+static void DrawLitMesh(Mesh mesh, Matrix transform) { DrawMesh(mesh, lit == SHADER_STAGE ? stageMaterial : litMaterial, transform); }
 
 // The skin shows its panels and some wear. Larger aircraft have larger panels.
 float GetPanelSize(AircraftId id) { return 0.50f + 0.45f * GetAircraft(id)->bodyRadius; }
 
 static void DrawSkin(AircraftId id, const AircraftPose *pose) {
-    SetUniformFloat(SHADER_LIT, "panel", GetPanelSize(id));
+    SetUniformFloat(lit, "panel", GetPanelSize(id));
     DrawAircraftModel(id, pose, DrawLitMesh);
-    SetUniformFloat(SHADER_LIT, "panel", 0.0f);
+    SetUniformFloat(lit, "panel", 0.0f);
 }
 
 // Only the near side of each pane, over all that can be seen through it.
@@ -305,7 +340,7 @@ static void DrawGlass(AircraftId id, const AircraftPose *pose) {
 }
 
 static void BeginShadowMap(Matrix shadowMatrix) {
-    BeginTextureMode(shadowTarget);
+    BeginTextureMode(lit == SHADER_STAGE ? stageShadow : shadowTarget);
     ClearBackground(WHITE);
     rlDrawRenderBatchActive();
     rlSetMatrixProjection(shadowMatrix);
@@ -345,7 +380,7 @@ static void DrawSky(Camera3D camera) {
     rlEnableDepthMask();
 }
 
-static void SetTint(Color color) { litMaterial.maps[MATERIAL_MAP_ALBEDO].color = color; }
+static void SetTint(Color color) { litMaterial.maps[MATERIAL_MAP_ALBEDO].color = stageMaterial.maps[MATERIAL_MAP_ALBEDO].color = color; }
 
 static Matrix FaceNormal(Vector3 normal, Vector3 position, float scale) {
     Vector3 reference = fabsf(normal.y) > 0.98f ? (Vector3){ 1, 0, 0 } : (Vector3){ 0, 1, 0 };
@@ -395,15 +430,26 @@ static void DrawMissionMarkers(const SceneView *view) {
     SetTint(WHITE);
     if (mission->current >= mission->taskCount) return;
     const Task *task = &level->tasks[mission->current];
-    if (task->type == TASK_RING) return;
+    if (task->type == TASK_RING || task->type == TASK_FOLLOW || !HasTarget(task)) return;
     Vector3 target = mission->targets[mission->current];
     float distance = Vector3Distance(view->camera.position, target);
     float fade = SmoothStep(120.0f, 500.0f, distance);
     float width = fmaxf(5.0f, distance * 0.007f);
     Vector3 base = target;
-    if (task->type == TASK_GATE) base.y = fmaxf(GetTerrainHeight(view->world, base.x, base.z), view->world->waterLevel);
+    if (task->type == TASK_GATE || task->type == TASK_DROP) base.y = fmaxf(GetTerrainHeight(view->world, base.x, base.z), view->world->waterLevel);
     Color color = task->type == TASK_GATE ? (Color){ 92, 200, 232, 255 } : (Color){ 255, 206, 96, 255 };
     DrawBeam(view->camera, base, 900.0f, width, WithAlpha(color, 0.75f * fade));
+}
+
+static void DrawTraffic(const World *world, Vector3 eye, float sight, bool glass) {
+    for (int i = 0; i < world->objectCount && world->traffic; i++) {
+        const WorldObject *object = &world->objects[i];
+        if (object->type != OBJECT_AIRPLANE || !IsInView(object->position, 60.0f)) continue;
+        if (Vector3Distance(object->position, eye) > sight) continue;
+        AircraftPose pose = { .transform = GetTrafficTransform(object), .power = 0.7f, .rotorAngle = world->time * 30.0f };
+        if (glass) DrawGlass(AIRCRAFT_JUMBO, &pose);
+        else DrawSkin(AIRCRAFT_JUMBO, &pose);
+    }
 }
 
 static void DrawAircraftLights(const SceneView *view) {
@@ -429,20 +475,21 @@ static void DrawSceneContents(const SceneView *view) {
     const World *world = view->world;
     Vector3 eye = view->camera.position;
     float near = (float)rlGetCullDistanceNear();
-    float sight = atmosphere.visibility * 1.02f;        // The haze hides everything beyond.
+    float sight = GetVisibility(eye.y) * 1.02f;        // The haze hides everything beyond.
     // What stands in front comes first, and the ground behind it costs nothing.
     rlDisableBackfaceCulling();
     if (view->flight != NULL && !view->hideAircraft && !view->inCockpit) DrawSkin(view->flight->id, &view->pose);
+    DrawTraffic(world, eye, sight, false);
     Rest();
     DrawObjects(world, LAYER_SOLID, eye, fminf(16000.0f, sight), DrawLitMesh);
     if (view->mission != NULL && view->mission->state != MISSION_WON) DrawMissionRings(view);
-    SetUniformFloat(SHADER_LIT, "grain", 0.45f);
-    SetUniformFloat(SHADER_LIT, "depthBias", near * 0.0040f);
+    SetUniformFloat(lit, "grain", 0.45f);
+    SetUniformFloat(lit, "depthBias", near * 0.0040f);
     DrawObjects(world, LAYER_MARKINGS, eye, fminf(9000.0f, sight), DrawLitMesh);
-    SetUniformFloat(SHADER_LIT, "depthBias", near * 0.0016f);
+    SetUniformFloat(lit, "depthBias", near * 0.0016f);
     DrawObjects(world, LAYER_PAVEMENT, eye, fminf(16000.0f, sight), DrawLitMesh);
-    SetUniformFloat(SHADER_LIT, "grain", 0.0f);
-    SetUniformFloat(SHADER_LIT, "depthBias", 0.0f);
+    SetUniformFloat(lit, "grain", 0.0f);
+    SetUniformFloat(lit, "depthBias", 0.0f);
     Rest();
     float trees = fminf(s->treeRange, sight);
     GrowTrees(eye, trees, s->treeDetail);
@@ -460,6 +507,7 @@ static void DrawSceneContents(const SceneView *view) {
     DrawWater(world, waterMaterial, eye);
     Rest();
     if (view->flight != NULL && !view->hideAircraft && !view->inCockpit) DrawGlass(view->flight->id, &view->pose);
+    DrawTraffic(world, eye, sight, true);
 
     if (view->mission != NULL && view->mission->state != MISSION_WON) DrawMissionMarkers(view);
     Rest();
@@ -480,7 +528,7 @@ static void DrawCockpit(const SceneView *view) {
     rlClearScreenBuffers();
     rlColorMask(true, true, true, true);
     rlSetClipPlanes(0.05, 30.0);
-    SetUniformFloat(SHADER_LIT, "shadowMode", 0.0f);
+    SetUniformFloat(lit, "shadowMode", 0.0f);
     BeginMode3D(view->camera);
     rlDisableBackfaceCulling();
     Vector3 eye = view->camera.position;
@@ -491,11 +539,27 @@ static void DrawCockpit(const SceneView *view) {
 
 // --- Frames ----------------------------------------------------------------
 
-static void BeginScene(void) { BeginSceneTarget(sceneLines, resolution, settings[current].samples); }
+static void BeginScene(void) {
+    int samples = settings[current].samples;
+    BeginSceneTarget(sceneLines, resolution, samples < 4 && HasCheapSamples() ? 4 : samples);
+}
+
+// The hangar holds a single aircraft, so even a slow device can show it at its best.
+static void PrepareStage(void) {
+    if (resolution < 0.45f) plainStage = true;
+    if (plainStage || GetGameShader(SHADER_STAGE).id == 0) return;
+    if (stageShadow.id == 0) {
+        stageShadow = LoadShadowTarget(current == QUALITY_LOW ? 1024 : 2048);
+        stageMaterial.maps[MAP_SHADOW].texture = stageShadow.texture;
+    }
+    lit = SHADER_STAGE;
+}
+
+static void BeginStage(void) { BeginSceneTarget(sceneLines, plainStage ? resolution : fmaxf(resolution, 0.85f), plainStage ? settings[current].samples : (int)fmaxf((float)settings[current].samples, 4.0f)); }
 
 static void SetSceneUniforms(const SceneView *view, Matrix shadowMatrix, float shadowMode) {
     FrameUniforms frame = { .cameraPosition = view->camera.position, .time = view->world != NULL ? view->world->time : 0.0f, .shadowMatrix = shadowMatrix,
-                            .shadowTexel = 1.0f / fmaxf((float)settings[current].shadowSize, 1.0f), .shadowMode = shadowMode };
+                            .shadowTexel = 1.0f / GetShadowSize(), .shadowMode = shadowMode };
     if (view->flight != NULL) {
         frame.blob = (Vector4){ view->flight->position.x, view->flight->position.y, view->flight->position.z, view->flight->spec->length * 0.42f };
     }
@@ -506,11 +570,14 @@ void RenderScene(const SceneView *view) {
     if (!ready || view->world == NULL) return;
     bool shadows = settings[current].shadowSize > 0 && atmosphere.sunDirection.y > 0.02f;
     Vector3 focus = view->flight != NULL ? view->flight->position : view->camera.target;
-    float reach = view->flight != NULL && view->flight->id == AIRCRAFT_CESSNA ? 90.0f : SHADOW_REACH;
+    // A small aircraft needs sharp shadows, and an airship needs all of it inside.
+    float size = view->flight != NULL ? fmaxf(view->flight->spec->wingSpan, view->flight->spec->length) : 20.0f;
+    float reach = size < 12.0f ? 90.0f : fmaxf(SHADOW_REACH, size * 0.75f);
     Matrix shadowMatrix = GetShadowMatrix(focus, reach);
     if (shadows) RenderShadowMap(view, shadowMatrix);
     Rest();
-    SetAtmosphere(&atmosphere);
+    Atmosphere air = GetAtmosphereAt(view->camera.position.y);
+    SetAtmosphere(&air);
     SetSceneUniforms(view, shadowMatrix, shadows ? 1.0f : (view->hideAircraft || view->flight == NULL ? 0.0f : 2.0f));
     SetUniformVec3(SHADER_WATER, "shallowColor", view->world->map == MAP_ISLANDS ? (Vector3){ 0.06f, 0.38f, 0.38f } : (Vector3){ 0.07f, 0.17f, 0.15f });
     SetUniformVec3(SHADER_WATER, "deepColor", view->world->map == MAP_ISLANDS ? (Vector3){ 0.006f, 0.062f, 0.130f } : (Vector3){ 0.012f, 0.055f, 0.070f });
@@ -519,7 +586,7 @@ void RenderScene(const SceneView *view) {
     BeginScene();
     ClearBackground(BLACK);
     float nearPlane = view->inCockpit ? 0.8f : (view->flight != NULL ? ClampF(view->flight->spec->cameraDistance * 0.12f, 1.2f, 3.0f) : 1.5f);
-    rlSetClipPlanes((double)nearPlane, (double)FAR_PLANE);
+    rlSetClipPlanes((double)nearPlane, (double)(FAR_PLANE + fmaxf(view->camera.position.y, 0.0f) * 2.0f));
     BeginMode3D(view->camera);
     SetViewVolume(MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()));
     DrawSceneContents(view);
@@ -537,9 +604,10 @@ static const Atmosphere studio = {
 
 void RenderStage(const Stage *stage, const StageItem *items, int count) {
     if (!ready) return;
+    PrepareStage();
     Vector3 savedSun = atmosphere.sunDirection;
     atmosphere.sunDirection = Vector3Normalize(studio.sunDirection);
-    bool shadows = settings[current].shadowSize > 0;
+    bool shadows = lit == SHADER_STAGE || settings[current].shadowSize > 0;
     Matrix shadowMatrix = GetShadowMatrix(stage->camera.target, 18.0f);
     if (shadows) {
         BeginShadowMap(shadowMatrix);
@@ -553,7 +621,7 @@ void RenderStage(const Stage *stage, const StageItem *items, int count) {
     SceneView view = { .camera = stage->camera };
     SetSceneUniforms(&view, shadowMatrix, shadows ? 1.0f : 0.0f);
 
-    BeginScene();
+    BeginStage();
     ClearBackground(BLACK);
     rlSetClipPlanes(0.5, 400.0);
     BeginMode3D(stage->camera);
@@ -562,7 +630,7 @@ void RenderStage(const Stage *stage, const StageItem *items, int count) {
     lens.m9 -= stage->shift.y;
     rlSetMatrixProjection(lens);
     SetViewVolume(MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()));
-    SetUniformFloat(SHADER_LIT, "depthBias", 0.0f);
+    SetUniformFloat(lit, "depthBias", 0.0f);
     DrawLitMesh(GetStudioFloorMesh(), MatrixScale(stage->floorScale, 1.0f, stage->floorScale));     // Nobody sees it from below.
     rlDisableBackfaceCulling();
     DrawSky(stage->camera);
@@ -572,19 +640,19 @@ void RenderStage(const Stage *stage, const StageItem *items, int count) {
         // First the inside of the skin, a little deeper, so that it never shows through a thin edge.
         for (int face = 0; face < 2; face++) {
             rlSetCullFace(face == 0 ? RL_CULL_FACE_FRONT : RL_CULL_FACE_BACK);
-            SetUniformFloat(SHADER_LIT, "depthBias", face == 0 ? -0.0030f : 0.0f);
-            SetUniformFloat(SHADER_LIT, "lined", face == 0 ? 1.0f : 0.0f);
-            SetUniformFloat(SHADER_LIT, "panel", face == 0 ? 0.0f : stage->panel);
+            SetUniformFloat(lit, "depthBias", face == 0 ? -0.0030f : 0.0f);
+            SetUniformFloat(lit, "lined", face == 0 ? 1.0f : 0.0f);
+            SetUniformFloat(lit, "panel", face == 0 ? 0.0f : stage->panel);
             for (int i = 0; i < count; i++) {
                 const StageItem *item = &items[i];
                 if (item->alpha < 0.02f || (item->alpha < 0.99f) != (fading == 1) || item->mesh.vertexCount == 0) continue;
                 SetTint(WithAlpha(ShadeColor(WHITE, item->light), fading == 1 ? item->alpha : 1.0f));
-                if (face == 0) SetUniformVec3(SHADER_LIT, "lining", (Vector3){ (float)item->lining.r / 255.0f, (float)item->lining.g / 255.0f, (float)item->lining.b / 255.0f });
+                if (face == 0) SetUniformVec3(lit, "lining", (Vector3){ (float)item->lining.r / 255.0f, (float)item->lining.g / 255.0f, (float)item->lining.b / 255.0f });
                 DrawLitMesh(item->mesh, item->transform);
             }
         }
     }
-    SetUniformFloat(SHADER_LIT, "panel", 0.0f);
+    SetUniformFloat(lit, "panel", 0.0f);
     rlDisableDepthMask();
     for (int i = 0; i < count; i++) {
         const StageItem *item = &items[i];
@@ -596,14 +664,16 @@ void RenderStage(const Stage *stage, const StageItem *items, int count) {
     SetTint(WHITE);
     EndMode3D();
     EndSceneTarget();
+    lit = SHADER_LIT;
 }
 
 void RenderShowroom(AircraftId id, float angle, float time, Vector2 center, float zoom) {
     if (!ready) return;
+    PrepareStage();
     const AircraftSpec *spec = GetAircraft(id);
     const AircraftModel *model = GetAircraftModel(id);
     float size = fmaxf(spec->wingSpan, spec->length);
-    if (IsHelicopter(id)) size = spec->length * 1.25f;
+    if (IsHelicopter(id)) size = fmaxf(spec->length, model->discRadius * 2.0f) * (id == AIRCRAFT_MI26 ? 0.95f : 1.25f);
     float scale = 12.0f / size;     // Every aircraft fills the stage equally.
     float lowest = fminf(model->wheels[0].y, model->wheels[1].y);
 
@@ -631,7 +701,7 @@ void RenderShowroom(AircraftId id, float angle, float time, Vector2 center, floa
 
     Vector3 savedSun = atmosphere.sunDirection;
     atmosphere.sunDirection = Vector3Normalize(studio.sunDirection);
-    bool shadows = settings[current].shadowSize > 0;
+    bool shadows = lit == SHADER_STAGE || settings[current].shadowSize > 0;
     Matrix shadowMatrix = GetShadowMatrix((Vector3){ 0, 1, 0 }, 16.0f);
     if (shadows) RenderShadowMap(&view, shadowMatrix);
     Atmosphere stage = studio;
@@ -640,13 +710,13 @@ void RenderShowroom(AircraftId id, float angle, float time, Vector2 center, floa
     SetAtmosphere(&stage);
     SetSceneUniforms(&view, shadowMatrix, shadows ? 1.0f : 0.0f);
 
-    BeginScene();
+    BeginStage();
     ClearBackground(BLACK);
     rlSetClipPlanes(0.5, 400.0);
     BeginMode3D(view.camera);
     SetViewVolume(MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()));
     rlDisableBackfaceCulling();
-    SetUniformFloat(SHADER_LIT, "depthBias", 0.0f);
+    SetUniformFloat(lit, "depthBias", 0.0f);
     DrawLitMesh(GetStudioFloorMesh(), MatrixIdentity());
     DrawSkin(id, &view.pose);
     DrawSky(view.camera);
@@ -654,4 +724,5 @@ void RenderShowroom(AircraftId id, float angle, float time, Vector2 center, floa
     DrawGlass(id, &view.pose);
     EndMode3D();
     EndSceneTarget();
+    lit = SHADER_LIT;
 }

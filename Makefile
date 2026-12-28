@@ -1,13 +1,14 @@
 # GABRIEL
 #
-#   make            the game for this computer: dist/GABRIEL.exe or dist/GABRIEL.x86_64
+#   make            the game for this computer: dist/GABRIEL.exe or dist/GABRIEL.x86_64,
+#                   and its historical edition: dist/GABRIEL-Historical.exe or .x86_64
 #   make run        builds and starts the game
 #   make test       runs the automatic tests
 #   make fly LEVEL=the-orbit    flies one mission by computer and shows the times
-#   make android    dist/GABRIEL.apk
-#   make linux      dist/GABRIEL.x86_64, from Windows
-#   make linux-arm  dist/GABRIEL.aarch64, from Windows
-#   make release    every file at once
+#   make android    the two editions for Android: .apk
+#   make linux      the two for Linux, from Windows: .x86_64
+#   make linux-arm  the two for Linux on ARM, from Windows: .aarch64
+#   make release    the eight files at once
 #   make deps       initializes the raylib 5.5 submodule in vendor/raylib
 #   make clean
 #
@@ -22,19 +23,25 @@ ifeq ($(OS),Windows_NT)
     SHELL := $(W64DEVKIT)/sh.exe
     CC := gcc
     OUTPUT := dist/GABRIEL.exe
+    HISTORICAL := dist/GABRIEL-Historical.exe
     TEST := build/tests.exe
+    TEST_HISTORICAL := build/tests-historical.exe
     # Static, and without a console window: one file is the whole game.
     LDFLAGS := -static -s -Wl,--subsystem,windows
     LDLIBS := -lopengl32 -lgdi32 -lwinmm
     RESOURCE := build/gabriel.res.o
 else ifeq ($(shell uname),Darwin)
     OUTPUT := dist/gabriel
+    HISTORICAL := dist/gabriel-historical
     TEST := build/tests
+    TEST_HISTORICAL := build/tests-historical
     LDLIBS := -framework OpenGL -framework Cocoa -framework IOKit -framework CoreVideo -framework CoreAudio
     GLFW_FLAGS := -x objective-c
 else
     OUTPUT := dist/GABRIEL.$(shell uname -m)
+    HISTORICAL := dist/GABRIEL-Historical.$(shell uname -m)
     TEST := build/tests
+    TEST_HISTORICAL := build/tests-historical
     LDFLAGS := -s
     LDLIBS := -lm -lpthread -ldl -lrt
     # Ubuntu asks every program to look at what fgets and read return, and
@@ -43,26 +50,43 @@ else
 endif
 
 WARNINGS := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes -Werror
-CFLAGS := -std=c99 -O2 $(WARNINGS) -Iinclude -isystem $(RAYLIB_PATH)/src -DPLATFORM_DESKTOP
+CFLAGS = -std=c99 -O2 $(WARNINGS) -DGAME_VERSION=$(VERSION) -Iinclude -isystem $(RAYLIB_PATH)/src -DPLATFORM_DESKTOP
 RAYLIB_FLAGS := -std=gnu99 -O2 -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -I$(RAYLIB_PATH)/src -I$(RAYLIB_PATH)/src/external/glfw/include $(GLFW_FLAGS)
+
+# The number of the version is only written in the file VERSION, such as 2.1.0.
+VERSION := $(strip $(shell cat VERSION))
+VERSION_PARTS := $(subst ., ,$(VERSION))
+COMMA := ,
+VERSION_FLAGS := -DGAME_VERSION=$(VERSION) -DGAME_NUMBERS=$(word 1,$(VERSION_PARTS))$(COMMA)$(word 2,$(VERSION_PARTS))$(COMMA)$(word 3,$(VERSION_PARTS))$(COMMA)0
 
 SOURCES := $(wildcard src/*.c)
 OBJECTS := $(SOURCES:src/%.c=build/%.o)
+# The historical edition shows the flag that the Hindenburg had. Only the files
+# that name it are compiled twice, and the two editions share the rest.
+EDITION_SOURCES := $(shell grep -l GABRIEL_HISTORICAL src/*.c)
+HISTORICAL_OBJECTS := $(filter-out $(EDITION_SOURCES:src/%.c=build/%.o),$(OBJECTS)) $(EDITION_SOURCES:src/%.c=build/historical/%.o)
 RAYLIB_OBJECTS := $(addprefix build/raylib/,rcore.o rshapes.o rtextures.o rtext.o rmodels.o raudio.o utils.o rglfw.o)
 TEST_SOURCES := tests/tests.c
-TEST_PARTS := 1 2 3 4
-TEST_GROUPS := units $(TEST_PARTS)
+TEST_PARTS := 1 2 3 4 5 6
+TEST_GROUPS := units historical $(TEST_PARTS)
 
 .PHONY: all run test fly android linux linux-arm release deps clean check-raylib $(TEST_GROUPS:%=test-%)
 
-all: $(OUTPUT)
+all: $(OUTPUT) $(HISTORICAL)
 
-$(OUTPUT): $(OBJECTS) build/libraylib.a $(RESOURCE) | dist
-	$(CC) $(OBJECTS) $(RESOURCE) build/libraylib.a $(LDFLAGS) $(LDLIBS) -o $@
+$(OUTPUT): $(OBJECTS)
+$(HISTORICAL): $(HISTORICAL_OBJECTS)
+$(OUTPUT) $(HISTORICAL): build/libraylib.a $(RESOURCE) | dist
+	$(CC) $(filter-out build/gabriel.res.o,$(filter build/%.o,$^)) $(RESOURCE) build/libraylib.a $(LDFLAGS) $(LDLIBS) -o $@
 	@echo "Ready: $@"
 
 build/%.o: src/%.c | build
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+build/historical/%.o: src/%.c | build/historical
+	$(CC) $(CFLAGS) -DGABRIEL_HISTORICAL -MMD -MP -c $< -o $@
+
+build/app.o build/historical/app.o: VERSION
 
 build/raylib/%.o: Makefile | build/raylib check-raylib
 	$(CC) $(RAYLIB_FLAGS) -c $(RAYLIB_PATH)/src/$*.c -o $@
@@ -70,22 +94,28 @@ build/raylib/%.o: Makefile | build/raylib check-raylib
 build/libraylib.a: $(RAYLIB_OBJECTS)
 	ar rcs $@ $^
 
-build/gabriel.res.o: brand/gabriel.rc $(wildcard brand/gabriel.ico) | build
-	windres $< -O coff -o $@
+build/gabriel.res.o: brand/gabriel.rc $(wildcard brand/gabriel.ico) VERSION | build
+	windres $(VERSION_FLAGS) $< -O coff -o $@
 
-$(TEST): $(TEST_SOURCES) $(filter-out build/main.o,$(OBJECTS)) build/libraylib.a
-	$(CC) $(CFLAGS) $(TEST_SOURCES) $(filter-out build/main.o,$(OBJECTS)) build/libraylib.a $(LDLIBS) -o $@
+$(TEST): $(filter-out build/main.o,$(OBJECTS))
+$(TEST_HISTORICAL): $(filter-out build/main.o,$(HISTORICAL_OBJECTS))
+$(TEST) $(TEST_HISTORICAL): $(TEST_SOURCES) build/libraylib.a
+	$(CC) $(CFLAGS) $(TEST_SOURCES) $(filter %.o,$^) build/libraylib.a $(LDLIBS) -o $@
 
 run: $(OUTPUT)
 	./$(OUTPUT)
 
 # Each part flies different missions, so they run at the same time.
-test: $(TEST)
-	@$(MAKE) --no-print-directory $(if $(filter -j%,$(MAKEFLAGS)),,-j5) $(TEST_GROUPS:%=test-%)
+test: $(TEST) $(TEST_HISTORICAL)
+	@$(MAKE) --no-print-directory $(if $(filter -j%,$(MAKEFLAGS)),,-j7) $(TEST_GROUPS:%=test-%)
 	@echo "All tests passed"
 
-$(TEST_GROUPS:%=test-%): test-%:
+$(filter-out test-historical,$(TEST_GROUPS:%=test-%)): test-%:
 	@APPDATA=build/test-data XDG_DATA_HOME=build/test-data $(TEST) $(if $(filter units,$*),units,part $* $(words $(TEST_PARTS)))
+
+# The shapes and the texts that change with the edition.
+test-historical: | build/test-data/historical
+	@APPDATA=build/test-data/historical XDG_DATA_HOME=build/test-data/historical $(TEST_HISTORICAL) units
 
 # A computer pilot flies one mission with every aircraft and shows its times.
 fly: $(TEST)
@@ -116,10 +146,10 @@ deps:
 check-raylib:
 	@test -n "$(RAYLIB_PATH)" || { echo "raylib 5.5 was not found. Run 'make deps' or set RAYLIB_PATH."; exit 1; }
 
-build build/raylib dist:
+build build/raylib build/historical build/test-data/historical dist:
 	mkdir -p $@
 
 clean:
 	rm -rf build dist
 
--include $(OBJECTS:.o=.d)
+-include $(OBJECTS:.o=.d) $(EDITION_SOURCES:src/%.c=build/historical/%.d)

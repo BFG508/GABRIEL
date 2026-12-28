@@ -632,11 +632,13 @@ void AddPaintedWing(MeshBuilder *builder, const Wing *wing, float cut, int steps
     // Closer together near the end, where the outline turns.
     for (int i = 1; wing->round > 0.0f && i <= ROUND_STEPS; i++) spans[count++] = 1.0f - wing->round * (1.0f - sinf((float)i / (float)ROUND_STEPS * PI * 0.5f));
     Vector3 spanwise = Vector3Normalize(Vector3Subtract(wing->tip, wing->root));
+    int parts = paint != NULL && steps > 30 ? 3 : 1;        // Narrow stripes need smaller patches, also along the chord.
     for (int side = -1; side <= 1; side += 2) {
         float s = (float)side, angle = s * PI * 0.5f;
         for (int j = 0; j < count - 1; j++) {
-            for (int i = 0; i < STATIONS - 1; i++) {
-                float x0 = stations[i] * cut, x1 = stations[i + 1] * cut;
+            for (int i = 0; i < (STATIONS - 1) * parts; i++) {
+                float t0 = (float)(i % parts) / (float)parts, t1 = t0 + 1.0f / (float)parts;
+                float x0 = Lerp(stations[i / parts], stations[i / parts + 1], t0) * cut, x1 = Lerp(stations[i / parts], stations[i / parts + 1], t1) * cut;
                 Vector3 n0 = AirfoilNormal(wing, x0, s), n1 = AirfoilNormal(wing, x1, s);
                 AddPatchOfSkin(builder, (Corner[4]){ { AirfoilPoint(wing, spans[j], x0, s), n0, angle }, { AirfoilPoint(wing, spans[j + 1], x0, s), n0, angle },
                                                      { AirfoilPoint(wing, spans[j + 1], x1, s), n1, angle }, { AirfoilPoint(wing, spans[j], x1, s), n1, angle } }, paint);
@@ -660,7 +662,8 @@ void AddPaintedWing(MeshBuilder *builder, const Wing *wing, float cut, int steps
 void AddWing(MeshBuilder *builder, const Wing *wing, float cut) { AddPaintedWing(builder, wing, cut, 1, NULL); }
 
 void AddFlap(MeshBuilder *builder, const Wing *wing, float from, float to, float cut, PaintFunction paint, Vector3 *pivot, Vector3 *axis) {
-    float start = cut + 0.012f;     // A hairline gap shows where the surface moves.
+    // A hairline gap shows where the surface moves. It does not grow with a very wide wing.
+    float start = cut + 0.012f * fminf(1.0f, 3.0f / Lerp(wing->rootChord, wing->tipChord, (from + to) * 0.5f));
     Vector3 hingeFrom = GetWingPoint(wing, from, start), hingeTo = GetWingPoint(wing, to, start);
     *pivot = hingeFrom;
     *axis = Vector3Normalize(Vector3Subtract(hingeTo, hingeFrom));
@@ -923,6 +926,26 @@ static void AddStarOnSkin(MeshBuilder *builder, const TextSkin *skin, float radi
         AddDecalTriangle(builder, front, tip, left, right);
         AddDecalTriangle(builder, front, middle, left, right);
     }
+}
+
+// A red star with a white and a red edge, as on the aircraft of Russia.
+void AddRedStar(MeshBuilder *builder, const Wing *wing, float side, float span, float chord, float radius, Vector3 along, Vector3 rise) {
+    enum { POINTS = 5, LAYERS = 3 };
+    static const float sizes[LAYERS] = { 1.0f, 0.90f, 0.72f };
+    static const Color red = { 204, 36, 38, 255 }, white = { 240, 238, 232, 255 };
+    unsigned char kind = MarkWing(builder);
+    TextSkin skin = { .wing = wing, .side = side, .origin = GetWingPoint(wing, span, chord), .along = along, .rise = rise };
+    for (int layer = 0; layer < LAYERS; layer++) {
+        Decal decal = { &skin, radius * sizes[layer], 0.005f + 0.005f * (float)layer };
+        SetPaint(builder, layer == 1 ? white : red, 0.3f);
+        for (int i = 0; i < POINTS; i++) {
+            float a = PI * 0.5f + (float)i / (float)POINTS * 2.0f * PI, half = PI / (float)POINTS;
+            Vector2 tip = { cosf(a), sinf(a) }, left = { cosf(a - half) * 0.382f, sinf(a - half) * 0.382f }, right = { cosf(a + half) * 0.382f, sinf(a + half) * 0.382f };
+            AddDecalTriangle(builder, decal, tip, left, right);
+            AddDecalTriangle(builder, decal, (Vector2){ 0.0f, 0.0f }, left, right);
+        }
+    }
+    builder->kind = kind;
 }
 
 void AddHullStar(MeshBuilder *builder, const Section *sections, int count, float side, float z, float y, float radius, Color disc, Color star) {

@@ -11,6 +11,7 @@
 #include "audio.h"
 #include "cameras.h"
 #include "canvas.h"
+#include "chart.h"
 #include "demo.h"
 #include "input.h"
 #include "kit.h"
@@ -56,6 +57,13 @@ static void TestProfile(void) {
     AddRecord(&saved, 4, MODEL_REALISTIC, MakeRecord("Ana Maria", AIRCRAFT_EXTRA, 91.5f));
     const Record *table = saved.records[4][MODEL_ASSISTED];
     CHECK(fabsf(GetBestTime(&saved, 4, MODEL_ASSISTED) - 87.0f) < 0.01f && fabsf(GetBestTime(&saved, 4, MODEL_REALISTIC) - 91.5f) < 0.01f);
+    // The best time of an aircraft stays, even when ten faster ones fill the table.
+    CHECK(AddRecord(&saved, 4, MODEL_ASSISTED, MakeRecord("Slow", AIRCRAFT_CESSNA, 300.0f)) == -1);
+    KeepAircraftTime(&saved, 4, MODEL_ASSISTED, AIRCRAFT_CESSNA, 310.0f);
+    KeepAircraftTime(&saved, 4, MODEL_ASSISTED, AIRCRAFT_COUNT, 1.0f);
+    KeepAircraftTime(&saved, 4, MODEL_ASSISTED, AIRCRAFT_MI26, NAN);
+    CHECK(fabsf(GetAircraftTime(&saved, 4, MODEL_ASSISTED, AIRCRAFT_CESSNA) - 300.0f) < 0.01f && fabsf(GetAircraftTime(&saved, 4, MODEL_ASSISTED, AIRCRAFT_F16) - 87.0f) < 0.01f);
+    CHECK(GetAircraftTime(&saved, 4, MODEL_REALISTIC, AIRCRAFT_CESSNA) <= 0.0f && GetAircraftTime(&saved, 4, MODEL_ASSISTED, AIRCRAFT_MI26) <= 0.0f && GetAircraftTime(&saved, -1, MODEL_ASSISTED, AIRCRAFT_F16) <= 0.0f);
     CHECK(fabsf(GetBestOfBoth(&saved, 4) - 87.0f) < 0.01f && GetBestOfBoth(&saved, 5) <= 0.0f && CountMissionsWon(&saved) == 1);
     for (int i = 1; i < RECORDS_PER_LEVEL; i++) CHECK(table[i].time >= table[i - 1].time);
     CHECK(GetRecordRank(&saved, 4, MODEL_ASSISTED, 500.0f) == -1 && GetRecordRank(&saved, 4, MODEL_ASSISTED, 1.0f) == 0 && GetRecordRank(&saved, 4, MODEL_REALISTIC, 500.0f) == 1);
@@ -77,6 +85,7 @@ static void TestProfile(void) {
         CHECK(strcmp(row->name, table[i].name) == 0 && row->aircraft == AIRCRAFT_F16 && row->date == 20261227 && fabsf(row->time - table[i].time) < 0.01f);
     }
     CHECK(strcmp(loaded.records[4][MODEL_REALISTIC][0].name, "Ana Maria") == 0);
+    CHECK(fabsf(GetAircraftTime(&loaded, 4, MODEL_ASSISTED, AIRCRAFT_CESSNA) - 300.0f) < 0.01f && fabsf(GetAircraftTime(&loaded, 4, MODEL_REALISTIC, AIRCRAFT_EXTRA) - 91.5f) < 0.01f);
 
     // A cut file and a changed digit are both noticed.
     static char broken[sizeof(text)];
@@ -92,8 +101,9 @@ static void TestProfile(void) {
     // Damaged lines must never break the game.
     ResetProfile(&loaded);
     ParseProfile(&loaded, "time nowhere assisted f16 12.0 20260101 X\ntime the-orbit assisted nothing 5 0 X\ntime the-orbit assisted f16 -5 0 X\ntime the-orbit assisted f16 nan 0 X\ntime the-orbit other f16 5 0 X\ntime the-orbit assisted f16 5\n"
-                          "musicVolume 900\nquality -77\nuiScale nan\ngarbage\n\n\nlast nowhere nothing\nflown the-orbit 2 5\npilot \x01\x02\ntime flight-training assisted f16 33.5 7 ");
+                          "best the-orbit assisted f16 -5\nbest the-orbit assisted f16 nan\nbest the-orbit assisted nothing 5\nbest nowhere assisted f16 5\nbest the-orbit assisted\nmusicVolume 900\nquality -77\nuiScale nan\ngarbage\n\n\nlast nowhere nothing\nflown the-orbit 2 5\npilot \x01\x02\ntime flight-training assisted f16 33.5 7 ");
     CHECK(fabsf(loaded.settings.musicVolume - 1.0f) < 0.001f && loaded.settings.quality == -1 && fabsf(loaded.settings.uiScale - 1.0f) < 0.001f);
+    CHECK(fabsf(GetAircraftTime(&loaded, 0, MODEL_ASSISTED, AIRCRAFT_F16) - 33.5f) < 0.01f && GetAircraftTime(&loaded, 1, MODEL_ASSISTED, AIRCRAFT_F16) <= 0.0f);     // Saves of 2.0 have only the table.
     CHECK(loaded.lastLevel == 0 && GetBestOfBoth(&loaded, 1) <= 0.0f && loaded.logbook[1].flights == 0);
     CHECK(strcmp(loaded.records[0][MODEL_ASSISTED][0].name, "Pilot") == 0 && loaded.records[0][MODEL_ASSISTED][0].date == 0);
 
@@ -101,8 +111,9 @@ static void TestProfile(void) {
     for (int level = 0; level < GetLevelCount(); level++) {
         saved.logbook[level] = (Logbook){ 999999, 999999 };
         for (int m = 0; m < FLIGHT_MODEL_COUNT; m++) for (int i = 0; i < RECORDS_PER_LEVEL; i++) AddRecord(&saved, level, (FlightModel)m, MakeRecord("WWWWWWWWWWWW", AIRCRAFT_SR71, 3599.99f - (float)i));
+        for (int m = 0; m < FLIGHT_MODEL_COUNT; m++) for (int a = 0; a < AIRCRAFT_COUNT; a++) KeepAircraftTime(&saved, level, (FlightModel)m, (AircraftId)a, 3599.99f);
     }
-    for (int level = 0; level < GetLevelCount(); level++) CHECK(WriteScores(&saved, level, text, 2048) > 0 && IsProfileIntact(text));
+    for (int level = 0; level < GetLevelCount(); level++) CHECK(WriteScores(&saved, level, text, 4096) > 0 && IsProfileIntact(text));
     CHECK(WriteScores(&saved, 0, text, 500) == -1 && WriteSettings(&saved, text, 100) == -1);
 }
 
@@ -135,9 +146,11 @@ static void TestSaveFiles(void) {
     AddRecord(&profile, 0, MODEL_ASSISTED, MakeRecord("First", AIRCRAFT_CESSNA, 90.0f));
     CHECK(SaveScores(&profile, 0) && !FileExists(second) && !FileExists(settings));
     AddRecord(&profile, 0, MODEL_ASSISTED, MakeRecord("Second", AIRCRAFT_CESSNA, 80.0f));
+    KeepAircraftTime(&profile, 0, MODEL_ASSISTED, AIRCRAFT_F16, 95.0f);       // Without a name yet.
     CHECK(SaveScores(&profile, 0) && !SaveScores(&profile, -1) && !SaveScores(&profile, GetLevelCount()));
     LoadProfile(&loaded);
     CHECK(strcmp(loaded.records[0][MODEL_ASSISTED][0].name, "Second") == 0);
+    CHECK(fabsf(GetAircraftTime(&loaded, 0, MODEL_ASSISTED, AIRCRAFT_F16) - 95.0f) < 0.01f && fabsf(GetAircraftTime(&loaded, 0, MODEL_ASSISTED, AIRCRAFT_CESSNA) - 80.0f) < 0.01f);
     WriteTestFile(first, "GABRIEL 2\ntime fli");        // Damaged: the previous save takes over.
     LoadProfile(&loaded);
     CHECK(strcmp(loaded.records[0][MODEL_ASSISTED][0].name, "First") == 0);
@@ -163,6 +176,38 @@ static void TestSaveFiles(void) {
     WriteTestFile(first, TextFormat("GABRIEL 2\ntime %s assisted f16 1.0 20260101 Cheat\n", GetLevel(1)->key));
     LoadProfile(&loaded);
     CHECK(strcmp(loaded.records[1][MODEL_ASSISTED][0].name, "Before") == 0 && loaded.records[0][MODEL_ASSISTED][0].time <= 0.0f);
+}
+
+// The title always shows 30 missions, up to the last one played.
+static void TestProgress(void) {
+    CHECK(GetFirstShown(0, 75) == 0 && GetFirstShown(28, 75) == 0 && GetFirstShown(29, 75) == 0);
+    CHECK(GetFirstShown(30, 75) == 1 && GetFirstShown(49, 75) == 20 && GetFirstShown(74, 75) == 45 && GetFirstShown(5, 12) == 0);
+}
+
+// A ring only counts for the one who flies through it. To pass beside it and
+// then turn behind it is not enough.
+static void TestRings(void) {
+    static World world;
+    Flight flight;
+    Mission mission;
+    int level = FindLevel("flight-training");
+    CHECK(level >= 0 && StartMission(&mission, &world, &flight, level, AIRCRAFT_CESSNA, true));
+    CHECK(GetLevel(level)->tasks[0].type == TASK_RING);
+    Vector3 ring = mission.targets[0], normal = GetRingNormal(&GetLevel(level)->tasks[0]), side = { -normal.z, 0.0f, normal.x };
+    float radius = GetLevel(level)->tasks[0].radius;
+    const float along[3] = { -1.0f, 1.0f, 1.2f };       // Before it and to one side, past it on the same side, and right behind it.
+    const float aside[3] = { 3.0f, 3.0f, 0.0f };
+    mission.state = MISSION_RUNNING;
+    for (int i = 0; i < 3; i++) {
+        flight.position = Vector3Add(ring, Vector3Add(Vector3Scale(normal, along[i] * radius), Vector3Scale(side, aside[i] * radius)));
+        flight.velocity = Vector3Scale(normal, 40.0f);
+        StepMission(&mission, &world, &flight, (PilotInput){ .throttleSet = -1.0f });
+        CHECK(mission.current == 0);
+    }
+    flight.position = Vector3Subtract(ring, Vector3Scale(normal, 5.0f));       // Back through the middle.
+    StepMission(&mission, &world, &flight, (PilotInput){ .throttleSet = -1.0f });
+    CHECK(mission.current == 1 && mission.penalty <= 0.0f);
+    FreeWorld(&world);
 }
 
 static void TestNames(void) {
@@ -255,6 +300,14 @@ static void TestCatalogs(void) {
         CHECK(spec->mass > 0.0f && spec->maxSpeed > spec->cruiseSpeed && strchr(spec->key, ' ') == NULL);
     }
     CHECK(FindAircraft("unknown") == AIRCRAFT_COUNT && FindLevel("unknown") == -1);
+    // The lists follow the order of the enum: family by family, and from the lightest to the heaviest.
+    // Only the Cessna goes before a lighter one, because everybody starts with it.
+    for (int i = 1; i < AIRCRAFT_COUNT; i++) {
+        const AircraftSpec *last = GetAircraft((AircraftId)(i - 1)), *next = GetAircraft((AircraftId)i);
+        CHECK(next->family == last->family || next->family == last->family + 1);
+        CHECK(next->family != last->family || next->mass > last->mass || i - 1 == AIRCRAFT_CESSNA);
+    }
+    for (int i = 0; i < FAMILY_COUNT; i++) CHECK(strlen(GetFamilyName((AircraftFamily)i)) > 0);
     for (int i = 0; i < GetLevelCount(); i++) {
         const LevelDef *level = GetLevel(i);
         int before = failures;
@@ -303,6 +356,45 @@ static void TestFlight(void) {
         for (int s = 0; s < 120 * 20; s++) StepFlight(&calm, &world, (PilotInput){ .throttleSet = -1.0f }, FLIGHT_STEP);
         CHECK(calm.crash == CRASH_NONE && fabsf(calm.bank) < 0.1f && fabsf(calm.position.y - 900.0f) < 160.0f);
     }
+    FreeWorld(&world);
+}
+
+// Fewer things float than fly. An airship without speed or hands stays where it is.
+static void TestAirship(void) {
+    static World world;
+    CHECK(InitWorld(&world, MAP_ISLANDS, TIME_NOON, (Weather){ 0 }, NULL, 0));
+    Flight flight;
+    StartFlight(&flight, &world, AIRCRAFT_HINDENBURG, (Vector3){ 0.0f, 400.0f, 3000.0f }, 0.0f, 0.0f, false, false);
+    flight.power = 0.0f;
+    for (int s = 0; s < 120 * 30; s++) StepFlight(&flight, &world, (PilotInput){ .throttleSet = 0.0f }, FLIGHT_STEP);
+    CHECK(flight.crash == CRASH_NONE && fabsf(flight.position.y - 400.0f) < 25.0f && fabsf(flight.bank) < 0.1f);
+    FreeWorld(&world);
+}
+
+// Water puts out the fire below it. Anything else falls with a parachute, and a new try starts without it.
+static void TestLoads(void) {
+    static World world;
+    const WorldObject fires[2] = { { .type = OBJECT_FIRE, .x = 500.0f, .z = 500.0f }, { .type = OBJECT_FIRE, .x = -900.0f, .z = 500.0f } };
+    CHECK(InitWorld(&world, MAP_VALLEY, TIME_NOON, (Weather){ 0 }, fires, 2));
+    int first = world.objectCount - 2, count = world.objectCount;
+    CHECK(first >= 0 && world.objects[first].type == OBJECT_FIRE);
+    Vector3 above = Vector3Add(world.objects[first].position, (Vector3){ 20.0f, 60.0f, 0.0f });
+    DropLoad(&world, above, (Vector3){ 60.0f, 0.0f, 0.0f });
+    CHECK(world.objects[first].over && !world.objects[first + 1].over && world.objectCount == count);
+    DropLoad(&world, (Vector3){ 0.0f, 300.0f, -3000.0f }, (Vector3){ 0.0f, 0.0f, -60.0f });
+    CHECK(world.objectCount == count + 1);
+    const WorldObject *parcel = &world.objects[count];
+    float fastest = 0.0f;
+    for (int s = 0; s < 120 * 90; s++) {
+        UpdateWorld(&world, FLIGHT_STEP);
+        fastest = fminf(fastest, parcel->velocity.y);
+    }
+    CHECK(parcel->type == OBJECT_PARCEL && parcel->motion == MOTION_NONE && fastest < -5.0f && fastest > -10.0f);
+    CHECK(fabsf(parcel->position.y - fmaxf(GetTerrainHeight(&world, parcel->position.x, parcel->position.z), world.waterLevel)) < 0.5f);
+    ResetObjects(&world);
+    CHECK(world.objectCount == count && !world.objects[first].over);
+    for (int i = 0; i < MAX_WORLD_OBJECTS + 5; i++) DropLoad(&world, (Vector3){ 0.0f, 300.0f, -3000.0f }, (Vector3){ 0 });
+    CHECK(world.objectCount == MAX_WORLD_OBJECTS);
     FreeWorld(&world);
 }
 
@@ -458,6 +550,8 @@ static void TestBalance(void) {
     float slow[QUALITY_COUNT] = { [QUALITY_LOW] = 2.0f };
     int found = QUALITY_ULTRA;
     CHECK(ChooseQuality(slow, 1.0f / 60.0f, &found) && found == QUALITY_LOW);
+    // Half of the width and the height are a quarter of the pixels. The image comes back when that saves nothing.
+    CHECK(DidPixelsHelp(0.040f, 1.0f, 0.015f, 0.5f) && !DidPixelsHelp(0.040f, 1.0f, 0.039f, 0.5f) && !DidPixelsHelp(0.040f, 1.0f, 0.045f, 0.8f));
     int last = QUALITY_ULTRA;
     for (float ultra = 0.001f; ultra < 0.1f; ultra *= 1.1f) {
         int now = GetBalance(ultra, 1.0f / 60.0f);
@@ -590,13 +684,13 @@ static void TestMusicLevel(void) {
 
 // The name and the result screens may last a few seconds, so their music cannot
 // wait. Before, it took five seconds to be heard after a mission.
-static void TestResultsMusic(void) {
+static void TestEndMusic(MusicId id) {
     SetWeatherAudio(0.0f, 0.0f);
     SetFlightAudio(NULL, false);
     SetAudioVolumes(0.5f, 0.0f, 0.0f);
     PlayMusic(MUSIC_FLIGHT);
     GetLoudness(8);
-    PlayMusic(MUSIC_RESULTS);
+    PlayMusic(id);
     GetLoudness(1);
     float early = GetLoudness(1);
     GetLoudness(8);
@@ -649,9 +743,10 @@ static void WatchHands(Hands *hands, const Demo *demo, const Settings *settings)
     hands->steps++;
 }
 
-// The perfect flight must win the gold medal without a penalty, whatever the
-// player holds, and the real flight must repeat the rehearsal.
-static void FlyDemo(int index, InputDevice device, float sensitivity, bool showTimes) {
+// The flight to watch must win without a penalty, whatever the player holds, and
+// the real flight must repeat the rehearsal. The recommended aircraft also wins
+// the gold medal. The others may be too slow for it.
+static void FlyDemo(int index, AircraftId aircraft, InputDevice device, float sensitivity, bool showTimes) {
     static World world;
     static const char *const names[3] = { "keyboard", "gamepad", "touch" };
     const LevelDef *level = GetLevel(index);
@@ -662,8 +757,9 @@ static void FlyDemo(int index, InputDevice device, float sensitivity, bool showT
     Flight flight;
     Mission mission;
     Demo demo;
-    CHECK(StartMission(&mission, &world, &flight, index, level->recommended, true));
-    bool perfect = RehearseDemo(&demo, device, &settings, &mission, &world, &flight, level->recommended);
+    const char *name = GetAircraft(aircraft)->name;
+    CHECK(StartMission(&mission, &world, &flight, index, aircraft, true));
+    bool perfect = RehearseDemo(&demo, device, &settings, &mission, &world, &flight, aircraft);
     mission.state = MISSION_RUNNING;
     Hands hands = { .human = true };
     while (mission.state == MISSION_RUNNING && mission.time < 600.0f) {
@@ -672,14 +768,15 @@ static void FlyDemo(int index, InputDevice device, float sensitivity, bool showT
         StepMission(&mission, &world, &flight, pilot);
     }
     if (!hands.human) {
-        printf("FAILED %s: no person could repeat the flight with %s\n", level->key, names[device]);
+        printf("FAILED %s with %s: no person could repeat the flight with %s\n", level->key, name, names[device]);
         failures++;
     }
-    if (!perfect || mission.state != MISSION_WON || mission.penalty > 0.0f || GetMedal(level, GetMissionTime(&mission)) != 0) {
-        printf("FAILED %s: the perfect flight with %s took %.1f s, with %.0f s of penalties\n", level->key, names[device], (double)GetMissionTime(&mission), (double)mission.penalty);
+    bool gold = perfect && GetMedal(level, GetMissionTime(&mission)) == 0;
+    if (mission.state != MISSION_WON || mission.penalty > 0.0f || (aircraft == level->recommended && !gold)) {
+        printf("FAILED %s with %s: the flight to watch with %s %s after %.1f s, with %.0f s of penalties\n", level->key, name, names[device], mission.state == MISSION_WON ? "ended" : "was lost", (double)GetMissionTime(&mission), (double)mission.penalty);
         failures++;
     } else if (showTimes) {
-        printf("Perfect flight with %-8s %6.1f s\n", names[device], (double)GetMissionTime(&mission));
+        printf("%-19s to watch with %-8s %6.1f s\n", name, names[device], (double)GetMissionTime(&mission));
     }
     FreeWorld(&world);
 }
@@ -709,8 +806,11 @@ static void FlyMission(int index, bool showTimes) {
         }
     }
     FreeWorld(&world);
-    for (int device = DEVICE_KEYBOARD; device <= DEVICE_TOUCH; device++) FlyDemo(index, (InputDevice)device, 1.0f, showTimes);
-    FlyDemo(index, DEVICE_KEYBOARD, 1.5f, false);       // Each key turns more, and a tap has the same shortest time.
+    for (int id = 0; id < AIRCRAFT_COUNT; id++) {
+        if ((level->allowed & ALLOW(id)) == 0U) continue;
+        for (int device = DEVICE_KEYBOARD; device <= DEVICE_TOUCH; device++) FlyDemo(index, (AircraftId)id, (InputDevice)device, 1.0f, showTimes);
+    }
+    FlyDemo(index, level->recommended, DEVICE_KEYBOARD, 1.5f, false);       // Each key turns more, and a tap has the same shortest time.
 }
 
 int main(int argc, char **argv) {
@@ -728,17 +828,21 @@ int main(int argc, char **argv) {
         TestProfile();
         TestSaveFiles();
         TestNames();
+        TestRings();
+        TestProgress();
         TestKeyRepeat();
         TestCatalogs();
         TestTexts();
         TestFlight();
+        TestAirship();
+        TestLoads();
         TestDevices();
         TestPresses();
         TestCurves();
         TestTouch();
         TestAudio();
         TestMusicLevel();
-        TestResultsMusic();
+        for (int id = MUSIC_FINISH; id < MUSIC_COUNT; id++) TestEndMusic((MusicId)id);
         TestPace();
         TestFrameLimits();
         TestBalance();

@@ -14,7 +14,8 @@ typedef enum SoundId {
     SOUND_COUNT
 } SoundId;
 
-typedef enum MusicId { MUSIC_NONE, MUSIC_MENU, MUSIC_FLIGHT, MUSIC_RESULTS, MUSIC_COUNT } MusicId;
+// The end of a mission has two: one while you write your name and one with the score. A lost mission has its own.
+typedef enum MusicId { MUSIC_NONE, MUSIC_MENU, MUSIC_FLIGHT, MUSIC_FINISH, MUSIC_SCORE, MUSIC_LOST, MUSIC_COUNT } MusicId;
 
 void InitAudio(void);
 void ShutdownAudio(void);

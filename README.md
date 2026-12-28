@@ -2,7 +2,7 @@
 
 # GABRIEL
 
-GABRIEL is a flight game for Windows, Linux and Android, written in C with [raylib](https://github.com/raysan5/raylib). The name means **G**eneral **A**viation & **B**asic **R**aylib **I**nteractive **E**ngine **L**ayer. You fly 8 aircraft through 25 missions, with a keyboard, a gamepad or a touch screen.
+GABRIEL is a flight game for Windows, Linux and Android, written in C with [raylib](https://github.com/raysan5/raylib). The name means **G**eneral **A**viation & **B**asic **R**aylib **I**nteractive **E**ngine **L**ayer. You fly 21 aircraft through 75 missions, with a keyboard, a gamepad or a touch screen.
 
 **The game uses no external assets.** Its own C code makes every model, map, texture, sound, song and letter. Each system gets one file of less than 3 MB, with the whole game inside.
 
@@ -10,26 +10,26 @@ GABRIEL is a flight game for Windows, Linux and Android, written in C with [rayl
 |:---:|:---:|
 | ![An SR-71 Blackbird banks through a gold ring over the sea](brand/screenshots/blackbird.png) | ![A Spitfire banks inside a canyon at sunset](brand/screenshots/canyon.png) |
 | ![A rescue helicopter approaches an aircraft carrier](brand/screenshots/carrier.png) | ![An Extra 300 dives toward a ring above a snowy airfield](brand/screenshots/mountains.png) |
-| ![The mission screen, with the chart of a canyon route](brand/screenshots/missions.png) | ![The hangar, with the SR-71 Blackbird in pieces](brand/screenshots/hangar.png) |
+| ![The mission screen, with the chart of a climb to the edge of space](brand/screenshots/missions.png) | ![The hangar, with the SR-71 Blackbird in pieces](brand/screenshots/hangar.png) |
 
 ## What it does
 
 | Area | Contents |
 |:---|:---|
-| Flight | Airplanes and helicopters, each in an assisted and a realistic model |
-| Missions | Ring races, landings, flights below the radar, a mountain rescue, island deliveries and a final trial |
+| Flight | Airplanes, helicopters and an airship, each in an assisted and a realistic model |
+| Missions | Races, landings, short takeoffs, rescues, deliveries, flights below the radar, formation flights and a climb to 22 km, in three pages of 25 |
 | Maps | A green valley, an island chain, a desert canyon and a snowy mountain range, each 20 km wide |
 | Weather and light | Noon, morning, sunset, night, storm and snowfall, with wind, gusts and turbulence |
-| Times | Gold, silver and bronze medals, and the ten best times of each mission for each flight model |
+| Times | Gold, silver and bronze medals, the ten best times of each mission for each flight model, and your best time with each aircraft |
 | Cameras | Chase, far and cockpit, all with free look |
-| Sound | Engines that follow power and speed, wind, rain, warnings and three quiet, ambient pieces of music |
-| Hangar | Take each aircraft apart, look at its pieces from any side and read their stories, 120 in all |
-| Autopilot | Wins the gold medal of any mission while you watch which controls it uses |
+| Sound | Engines that follow power and speed, wind, rain, warnings and five pieces of music: calm ones for the menu and the flight, two bright ones for the finish and the times, and a slow march for a lost mission |
+| Hangar | Take each aircraft apart, look at its pieces from any side and read their stories, 301 in all |
+| Autopilot | Flies any mission with any aircraft that it accepts, while you watch which controls it uses |
 | Settings | Graphics quality, frames per second, resolution, full screen or window, reduced motion, units, volumes, interface size, sensitivity, and the size, side and opacity of the touch controls |
 
 ## Watch the autopilot
 
-Choose a mission and then **Watch the Autopilot**. It flies the whole mission without a penalty and wins the gold medal. You touch nothing. The screen shows the exact controls that it uses, on the device that you play with:
+Choose a mission, then **Autopilot**, and then any aircraft that the mission accepts. The recommended one wins the gold medal. A slow one may not be in time for the gold, but it always finishes without a penalty. You touch nothing. To see another aircraft, pause the flight or wait until it ends, and choose **Change Aircraft**. The screen shows the exact controls that it uses, on the device that you play with:
 
 | Keyboard | Gamepad |
 |:---:|:---:|
@@ -39,26 +39,41 @@ Choose a mission and then **Watch the Autopilot**. It flies the whole mission wi
 |:---:|
 | ![The autopilot lands on a moving ship, and the stick and the throttle of the phone move by themselves](brand/screenshots/autopilot-touch.gif) |
 
-The autopilot flies with those controls and nothing else, and its hands have the limits of a person, so you can copy the flight. It reacts in 0.2 seconds, holds each key for at least a tenth of a second, never makes a stick jump, and uses two thumbs on a phone. It uses the recommended aircraft and assisted flight. Its time is not saved.
+The autopilot flies with those controls and nothing else, and its hands have the limits of a person, so you can copy the flight. It reacts in 0.2 seconds, holds each key for at least a tenth of a second, never makes a stick jump, and uses two thumbs on a phone. It uses assisted flight. Its time is not saved.
 
 Assisted flight is something else. There you fly, and the aircraft helps you. The section [Flight models](#flight-models) explains it.
 
 ## Aircraft
 
-![The eight aircraft: Cessna 172, Extra 300, Spitfire, F-16, SR-71 Blackbird, Airbus A320, AH-64 Apache and H145](brand/screenshots/aircraft.png)
+![The 21 aircraft on the stage of the hangar, from the Cessna 172 to the LZ 129 Hindenburg](brand/screenshots/aircraft.png)
 
-| Aircraft | Type | Mass | Top speed | What to expect |
-|:---|:---|---:|---:|:---|
-| Cessna 172 | Trainer | 1,000 kg | 259 km/h | Slow and stable. Start here |
-| Extra 300 | Aerobatics | 870 kg | 396 km/h | Rolls at 330° per second |
-| Spitfire | Classic fighter | 3,000 kg | 630 km/h | Fast, and still turns well |
-| F-16 | Jet fighter | 11,500 kg | 1,512 km/h | More thrust than weight |
-| SR-71 Blackbird | Extreme speed | 42,000 kg | 3,240 km/h | Needs the most room to turn |
-| Airbus A320 | Airliner | 60,000 kg | 900 km/h | Answers slowly, so plan each turn early |
-| AH-64 Apache | Attack helicopter | 7,500 kg | 288 km/h | The quicker of the two helicopters |
-| H145 | Rescue helicopter | 3,500 kg | 252 km/h | The steadier one in a hover |
+| Family | Aircraft | Type | Mass | Top speed | What to expect |
+|:---|:---|:---|---:|---:|:---|
+| Light airplanes | Cessna 172 | Trainer | 1,000 kg | 259 km/h | Slow and stable. Start here |
+| | Extra 300 | Aerobatics | 870 kg | 396 km/h | Rolls at 330° per second |
+| Classic fighters | Fokker Dr.I | Triplane of 1917 | 586 kg | 187 km/h | The tightest turns, and an open cockpit |
+| | Spitfire | Classic fighter | 3,000 kg | 630 km/h | Fast, and still turns well |
+| Jet fighters | F-16 | Jet fighter | 11,500 kg | 1,512 km/h | More thrust than weight |
+| | Eurofighter Typhoon | Agile fighter | 14,500 kg | 1,800 km/h | Climbs and turns better than any other |
+| | F-14 Tomcat | Carrier fighter | 25,000 kg | 1,728 km/h | Its wings sweep back as it goes faster |
+| | Su-47 Berkut | Experimental fighter | 25,700 kg | 1,728 km/h | Its wings point forward, and it still turns when others stall |
+| Strategic jets | SR-71 Blackbird | Extreme speed | 42,000 kg | 3,240 km/h | Needs the most room to turn |
+| | B-2 Spirit | Stealth bomber | 100,000 kg | 1,008 km/h | A wing without a tail. Smooth, and in no hurry |
+| Civil jets | Dassault Falcon 900 | Business jet | 18,000 kg | 925 km/h | Three engines, and the lightest hand of the civil jets |
+| | Airbus A320 | Airliner | 60,000 kg | 900 km/h | Answers slowly, so plan each turn early |
+| | Concorde | Supersonic airliner | 111,000 kg | 2,160 km/h | Its nose goes down so that you see the runway |
+| | Tupolev Tu-144 | Supersonic airliner | 125,000 kg | 2,196 km/h | Flew before Concorde. Small wings open behind the cockpit to land |
+| | BelugaXL | Cargo aircraft | 160,000 kg | 846 km/h | Carries the wings of other airliners |
+| | Boeing 747 | Airliner | 270,000 kg | 954 km/h | Heavy. Begin to slow down long before the runway |
+| | Antonov An-225 | The largest airplane | 400,000 kg | 846 km/h | Six engines and very slow turns |
+| Helicopters | H145 | Rescue helicopter | 3,500 kg | 252 km/h | The steadiest one in a hover |
+| | AH-64 Apache | Attack helicopter | 7,500 kg | 288 km/h | The quickest helicopter to answer |
+| | Mil Mi-26 | Heavy helicopter | 38,000 kg | 288 km/h | Lifts containers and puts out fires |
+| Airships | LZ 129 Hindenburg | Airship of 1936 | 215,000 kg | 137 km/h | It floats without speed, and turns when it wants |
 
-These are the numbers that the game uses. Each mission lists which aircraft it accepts.
+These are the numbers that the game uses. Each mission lists which aircraft it accepts. When you choose one, the list shows your medal and your best time with each of them in that mission. **Best Times**, on the mission screen, opens the table of a mission without flying it.
+
+Every aircraft has the markings of a real one. The Hindenburg flew for Germany in 1936 and 1937 with a swastika on its fins. The usual edition of the game leaves it out, and the [historical edition](#install) shows it as history. In both, its story in the hangar says what happened.
 
 ### Hangar
 
@@ -92,21 +107,28 @@ Each flight model has its own table of times.
 | 23, Island Courier | Deliver cargo to three islands before time runs out |
 | 24, Night Carrier | Land on a moving carrier in the dark |
 | 25, Gabriel's Trial | Rings, low flight and a landing in one mission |
+| 26 to 50 | One job for each new aircraft: the Red Baron among his rings, coffee at Mach 2, a landing on the river, a mast for an airship |
+| 51 to 74 | The same jobs with less room, worse weather or an aircraft that does not want to: a jet from a ship to another, six fires, a strip in the bush |
+| 75, Gabriel's Legend | Off a ship, past the speed of sound, up to 6,000 m and home |
+
+The mission screen has three pages. Change them with the tabs, the wheel, Q and E, the bumpers of a gamepad or a swipe.
 
 Before each mission you see a chart, drawn from the same terrain that you fly over.
 
-Each mission is one small file in `levels/`. To add your own, copy one, change it and add its name to a list. The [mission guide](levels/README.md) explains every field and has a complete example.
+Each mission is one small file in `levels/`, and its name starts with its number, such as `17_canyon-run.h`. To add your own, copy one, change it and add its name to a list. The [mission guide](levels/README.md) explains every field and has a complete example.
 
 ## Install
 
-| System | File | Steps |
-|:---|:---|:---|
-| Windows | `GABRIEL.exe` | Double-click it. There is nothing to install |
-| Linux on a PC | `GABRIEL.x86_64` | Run `chmod +x GABRIEL.x86_64` once, then open it |
-| Linux on ARM, such as a Raspberry Pi | `GABRIEL.aarch64` | Run `chmod +x GABRIEL.aarch64` once, then open it |
-| Android | `GABRIEL.apk` | Open it on the device and allow the installation |
+| System | Usual edition | Historical edition | Steps |
+|:---|:---|:---|:---|
+| Windows | `GABRIEL.exe` | `GABRIEL-Historical.exe` | Double-click it. There is nothing to install |
+| Linux on a PC | `GABRIEL.x86_64` | `GABRIEL-Historical.x86_64` | Run `chmod +x` with the name of the file once, then open it |
+| Linux on ARM, such as a Raspberry Pi | `GABRIEL.aarch64` | `GABRIEL-Historical.aarch64` | The same |
+| Android | `GABRIEL.apk` | `GABRIEL-Historical.apk` | Open it on the device and allow the installation |
 
-Download the four files from [Releases](https://github.com/BFG508/GABRIEL/releases), or [build them](#build) yourself.
+Download one file from [Releases](https://github.com/BFG508/GABRIEL/releases), or [build it](#build) yourself.
+
+The two editions are the same game and share your times. Only the fins of the Hindenburg change: the historical one shows the swastikas of the real airship. Some countries, such as Germany and Austria, restrict that symbol. If you are not sure, take the usual edition. A phone has one or the other, because each one replaces the one before.
 
 ## Compatibility
 
@@ -160,64 +182,78 @@ Press H to hide the list of keys during a flight. The menus work with the mouse,
 - **Physics.** The flight model runs at a fixed 120 steps per second in SI units, so the frame rate does not change how an aircraft flies. It computes lift, stall, induced and wave drag, ground effect, thinner air with altitude, flaps and landing gear. Helicopters have rotor torque, and they lose lift if they sink into their own downwash.
 - **Terrain.** Each map is a grid of 512 x 512 cells of 40 m, filled by noise formulas. The drawing, the collisions and the charts use the same heights. Distant pieces of terrain are drawn with fewer triangles, in four levels of detail. Each vertex slides from one level to the next, so the ground never jumps.
 - **Drawing.** One set of shaders works in OpenGL 2.1 and in OpenGL ES 2.0. The glass of the cockpits is see-through, with the crew, the seats and the instruments behind it. Trees, houses and rings grow in from the distance instead of appearing at once. Medium, High and Ultra use a shadow map. Low draws a simple shadow under the aircraft.
-- **Autopilot.** While a mission loads, a second thread flies it up to six times in different ways until one wins the gold medal without a penalty. The flight that you watch repeats that one. The autopilot sees where the aircraft will be when its hands move, like a pilot who thinks ahead.
+- **Autopilot.** While a mission loads, a second thread flies it in up to twelve ways until one wins the gold medal without a penalty. The first six look for speed, and the others are slower and more careful. If none wins the gold, you watch the fastest one without a penalty. The autopilot sees where the aircraft will be when its hands move, like a pilot who thinks ahead.
 - **Response.** Each frame waits as long as it can before it reads the controls, so the image answers to what you are doing now. The flight pauses if you go to another window.
 - **Loading.** A second thread builds the aircraft and the terrain while the screen keeps moving.
 - **Sound.** The code computes engines, wind, effects and songs sample by sample at 44.1 kHz. There are no recordings.
 - **Letters.** The typeface is a list of pen strokes. The game turns it into a distance field at startup, so the text stays sharp at any size.
-- **Models.** The code builds each aircraft from cross-sections, wings and tubes, and paints it as it goes. Each one has the parts of the real aircraft, such as rivets, hatches, vents, antennas, trim tabs and wheel wells. The lettering uses the typeface of the game. An aircraft has between 19,000 and 38,000 triangles.
+- **Models.** The code builds each aircraft from cross-sections, wings and tubes, and paints it as it goes. Each one has the parts of the real aircraft, such as rivets, hatches, vents, antennas, trim tabs and wheel wells. The lettering uses the typeface of the game. An aircraft has between 18,000 and 40,000 triangles.
 - **Pieces.** The hangar has no second set of models. It builds the same aircraft, sorts its triangles into pieces with a table of rules, and adds the frames, the ribs and the machines inside.
-- **Saves.** The settings are in `gabriel.save`, and each mission has its own file of times in the `scores` folder. The game writes a new file, keeps the previous one, and only then replaces it. Each file has a checksum. If the last save is damaged, the game goes back to the one before.
+- **Saves.** The settings are in `gabriel.save`, and each mission has its own file in the `scores` folder, with its ten best times and the best one of each aircraft. The game writes a new file, keeps the previous one, and only then replaces it. Each file has a checksum. If the last save is damaged, the game goes back to the one before.
 
 ## Architecture
 
 ```text
-src/, include/
-  main.c, app.c                    start, screens, menus and the game loop
-  aircraft.c, levels.c             data of the aircraft and the list of missions
-  flight.c, mission.c, world.c     physics, rules, terrain heights and objects
-  render.c, shaders.c              scene, light and shadows
-  terrain.c, trees.c, scenery.c    ground, trees, buildings and ships
-  fastmesh.c                       compact meshes that go to the graphics card once
-  aircraft_models.c, meshbuild.c   the eight aircraft and the tools that build them
-  hangar.c                         the hangar: its stage, its camera and its three views
-  kit.c, kit_data.c, machinery.c   the pieces of each aircraft, their stories and what the skin hides
-  studio.c                         the logo of the studio, before the title screen
-  autopilot.c, demo.c              the autopilot, and the controls that it shows
-  target.c                         the image of the scene, its resolution and the transitions
-  pace.c, worker.c                 when each frame starts, and work beside the game
-  effects.c, cameras.c             clouds, smoke, rain and the three cameras
-  hud.c, chart.c, touch.c          instruments, mission charts and touch controls
-  canvas.c, widgets.c, icon.c      letters, shapes, buttons and the window icon
-  audio.c, music.c                 sound effects and songs
-  options.c                        frame rates, resolutions and the choice of Balanced
-  input.c, profile.c               controls, settings, times and saves
-  platform.c, core.c               differences between systems, math and noise
-levels/                            one file for each mission, and the guide to add more
-android/                           native.c, sound.c, manifest, icons and build script
-linux/                             build script for Linux from Windows
-tests/                             tests
-brand/                             logo, its proposals and screenshots
-.github/                           checks, releases, templates and the social preview
-vendor/raylib/                     raylib 5.5 submodule
-vendor/skills/                     writing and interface rules for coding assistants
+GABRIEL/
+├── src/                 the game, one C file for each part
+├── include/             the headers of those files
+├── levels/              one file for each mission, and the guide to add more
+├── tests/               the tests, which also fly every mission
+├── android/             what only Android needs
+│   ├── res/             icons, colors and styles
+│   ├── native.c         start, screen, sensors and vibration
+│   ├── sound.c          output of the sound
+│   └── build.sh         makes the two .apk files
+├── linux/
+│   └── build.sh         makes the files for Linux from Windows
+├── brand/               logo and icons
+│   ├── proposals/       every logo that was proposed for GABRIEL and for Zoriox
+│   └── screenshots/     pictures of this page
+├── licenses/            license of raylib
+├── vendor/              Git submodules
+│   ├── raylib/          raylib 5.5
+│   └── skills/          writing and interface rules for coding assistants
+├── .github/             checks, releases, templates and the social preview
+├── AI.md                rules of the repository for coding assistants
+├── Makefile             every build and the tests
+└── VERSION              number of the version
 ```
 
-`flight.c`, `mission.c` and `world.c` never draw or read the keyboard. The tests run them without a window.
+The builds write to `build/` and `dist/`, which Git ignores.
+
+### Files in `src/`
+
+| Area | Files | What they do |
+|:---|:---|:---|
+| Game | `main.c`, `app.c`, `studio.c` | Start, logo of the studio, screens and the game loop |
+| Simulation | `flight.c`, `mission.c`, `world.c` | Physics, rules of the missions, terrain heights and objects |
+| Data | `aircraft.c`, `levels.c` | Numbers of each aircraft and the list of missions |
+| Autopilot | `autopilot.c`, `demo.c` | How it flies, and the controls that it shows |
+| Scene | `render.c`, `shaders.c`, `cameras.c`, `effects.c` | Light, shadows, the three cameras, clouds, smoke and rain |
+| Landscape | `terrain.c`, `trees.c`, `scenery.c`, `fastmesh.c` | Ground, trees, buildings and ships |
+| Aircraft | `aircraft_models.c`, `jets.c`, `giants.c`, `classics.c`, `airframe.c`, `meshbuild.c` | Shape and paint of each aircraft, and the tools that build them |
+| Hangar | `hangar.c`, `kit.c`, `kit_data.c`, `kit_jets.c`, `kit_giants.c`, `kit_classics.c`, `machinery.c` | The stage, the pieces with their stories, and what the skin hides |
+| Interface | `canvas.c`, `widgets.c`, `hud.c`, `chart.c`, `icon.c` | Letters, buttons, instruments, mission charts and the window icon |
+| Controls | `input.c`, `touch.c` | Keyboard, gamepad, touch screen and tilt |
+| Sound | `audio.c`, `music.c` | Engines, effects and songs |
+| Player | `profile.c`, `options.c` | Settings, times and saves, and the choice of Balanced |
+| System | `platform.c`, `pace.c`, `target.c`, `worker.c`, `core.c` | Differences between systems, timing of each frame, resolution, work on a second thread, math and noise |
+
+The files of the simulation never draw or read the keyboard, so the tests run them without a window.
 
 ## Build
 
 The game needs [raylib 5.5](https://github.com/raysan5/raylib/releases) and nothing else. It is a Git submodule in `vendor/raylib`. Run `make deps` (or clone with `--recurse-submodules`) to download it. On Windows the raylib installer also brings the compiler, in `C:\raylib\w64devkit\bin`. On Linux install a C compiler, `make` and the X11 development headers.
 
 ```sh
-make            # The game for this computer
+make            # The two editions of the game for this computer
 make run        # Builds the game and starts it
 make test       # Runs the tests
 make fly LEVEL=canyon-run   # The autopilot flies one mission and shows its times
-make android    # dist/GABRIEL.apk
-make linux      # dist/GABRIEL.x86_64, from Windows
-make linux-arm  # dist/GABRIEL.aarch64, from Windows
-make release    # The four files
+make android    # The two for Android, .apk
+make linux      # The two for Linux, .x86_64, from Windows
+make linux-arm  # The two for Linux on ARM, .aarch64, from Windows
+make release    # The eight files, in dist/
 ```
 
 - `make android` needs the Android SDK with platform 35, the NDK and a JDK. It does not use Gradle or Android Studio.
@@ -226,16 +262,12 @@ make release    # The four files
 
 ### Tests
 
-`make test` checks the physics, the saves, the key repeat, the controls of each device, the touch controls, the models, the pieces of the hangar, the texts and the sound. Then an autopilot flies every mission with every aircraft that it accepts, and must win each one. The perfect flight must also win the gold medal of every mission with a keyboard, a gamepad and a touch screen, and with movements that a person can repeat. The tests keep their saves in `build/`, away from yours.
-
-### Signing the APK
-
-The first Android build makes a signing key in `android/signing/`, which Git ignores. **Keep a copy of that folder and never publish it.** Phones only accept updates signed with the same key.
+`make test` checks the physics, the saves, the key repeat, the controls of each device, the touch controls, the models, the pieces of the hangar, the texts and the sound. Then an autopilot flies every mission with every aircraft that it accepts, and must win each one. The flights to watch must win too, with every one of those aircraft, with a keyboard, a gamepad and a touch screen, without a penalty and with movements that a person can repeat. The recommended aircraft must win the gold medal. The tests keep their saves in `build/`, away from yours.
 
 ### GitHub Actions
 
-- **Checks.** Each push and pull request checks the rules of the repository, runs the tests on Windows and Linux, and builds the four files.
-- **Releases.** A tag such as `v2.0.0` builds the four files and prepares a draft release with their checksums. The tag must match the version in `android/AndroidManifest.xml`. You review the draft and publish it.
+- **Checks.** Each push and pull request checks the rules of the repository, runs the tests on Windows and Linux, and builds the eight files.
+- **Releases.** A tag such as `v2.1.0` builds the eight files and prepares a draft release with their checksums and a table that explains the two editions. The tag must match the file `VERSION`, the only place where the number is written. Every build takes it from there. You review the draft and publish it.
 - **Secrets.** A release needs `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, which hold the signing key and its password.
 - **Dependabot.** Its limit of pull requests is 0, so it creates no branches for version updates.
 

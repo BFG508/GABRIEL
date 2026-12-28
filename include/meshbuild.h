@@ -15,7 +15,7 @@ typedef struct Paint {
 // hulls of a model come after the last one, in the order that they are added.
 typedef enum ShapeKind {
     SHAPE_OTHER, SHAPE_WING, SHAPE_CREW, SHAPE_SEAT, SHAPE_COCKPIT, SHAPE_NOZZLE, SHAPE_PROPELLER, SHAPE_ROTOR, SHAPE_TAIL_ROTOR,
-    SHAPE_AILERON, SHAPE_FLAP, SHAPE_ELEVATOR, SHAPE_RUDDER, SHAPE_GEAR, SHAPE_HIDDEN, SHAPE_HULL
+    SHAPE_AILERON, SHAPE_FLAP, SHAPE_ELEVATOR, SHAPE_RUDDER, SHAPE_GEAR, SHAPE_NOSE, SHAPE_HIDDEN, SHAPE_HULL
 } ShapeKind;
 
 typedef struct ShapeLog ShapeLog;
@@ -97,6 +97,7 @@ Vector3 GetWingSkin(const Wing *wing, float side, float span, float chord, Vecto
 // A star on a disc with two bars, painted on the skin. On a wing it lies along the span.
 void AddHullStar(MeshBuilder *builder, const Section *sections, int count, float side, float z, float y, float radius, Color disc, Color star);
 void AddWingStar(MeshBuilder *builder, const Wing *wing, float side, float span, float chord, float radius, Color disc, Color star);
+void AddRedStar(MeshBuilder *builder, const Wing *wing, float side, float span, float chord, float radius, Vector3 along, Vector3 rise);
 // Letters painted on the skin, with the font of the game. `height` is the one of a capital.
 void AddHullText(MeshBuilder *builder, const Section *sections, int count, float side, const char *text, float z, float y, float height);
 // The text starts at a point of the wing. `along` and `rise` are the directions of the line and of the letters.

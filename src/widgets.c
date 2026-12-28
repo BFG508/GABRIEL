@@ -6,7 +6,7 @@
 #include "audio.h"
 #include "platform.h"
 
-#define MAX_WIDGETS 128         // More than MAX_LEVELS: the mission screen has one for each mission.
+#define MAX_WIDGETS 128
 
 typedef struct WidgetRow { Rectangle area; bool enabled, horizontal; } WidgetRow;
 

@@ -57,7 +57,7 @@ void UpdateFollowCamera(FollowCamera *camera, const Flight *flight, const World 
     Vector3 forward = GetForward(flight);
     Vector3 heading = { sinf(flight->heading), 0.0f, -cosf(flight->heading) };
     Vector3 wanted = forward;
-    bool helicopter = spec->engine == ENGINE_ROTOR;
+    bool helicopter = CanHover(flight->id);
     if (helicopter) wanted = Vector3Normalize((Vector3){ heading.x, ClampF(flight->verticalSpeed / 60.0f, -0.35f, 0.25f), heading.z });
     camera->trackForward = Vector3Normalize(DampV(camera->trackForward, wanted, helicopter ? 3.2f : 4.2f, dt));
     // During loops the camera keeps following the aircraft instead of flipping over.
