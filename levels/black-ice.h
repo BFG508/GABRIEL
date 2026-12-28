@@ -1,0 +1,15 @@
+{
+    .key = "black-ice", .name = "Black Ice", .kind = KIND_RESTRICTED, .difficulty = 4,
+    .briefing = "Follow the Pass in Heavy Snow, Low and With Little to See.",
+    .map = MAP_ALPS, .timeOfDay = TIME_SNOWFALL, .followPath = true,
+    .weather = { .wind = { 5.0f, 0.0f, 2.0f }, .gusts = 3.0f, .turbulence = 0.3f, .visibility = 2600.0f },
+    .startX = 0.0f, .startHeight = 160.0f, .startZ = 7200.0f,
+    .allowed = ALLOW_ALL & ~ALLOW(AIRCRAFT_SR71), .recommended = AIRCRAFT_SPITFIRE,
+    .corridor = 240.0f, .ceiling = 260.0f,
+    .medals = { 95.0f, 135.0f, 205.0f },
+    .tasks = {
+        GATE(0.0f, 140.0f, 6000.0f), GATE(0.0f, 140.0f, 4900.0f), GATE(0.0f, 130.0f, 3800.0f), GATE(0.0f, 130.0f, 2700.0f),
+        GATE(0.0f, 130.0f, 1600.0f), GATE(0.0f, 120.0f, 500.0f), GATE(0.0f, 130.0f, -600.0f), GATE(0.0f, 130.0f, -1700.0f),
+        GATE(0.0f, 140.0f, -2800.0f), GATE(0.0f, 140.0f, -3900.0f), GATE(0.0f, 140.0f, -5000.0f),
+    },
+},

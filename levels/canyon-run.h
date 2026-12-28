@@ -1,0 +1,15 @@
+{
+    .key = "canyon-run", .name = "Canyon Run", .kind = KIND_RESTRICTED, .difficulty = 3,
+    .briefing = "The Radar Covers Everything Above the Rim. Stay Below It.",
+    .map = MAP_CANYON, .timeOfDay = TIME_SUNSET, .followPath = true,
+    .startX = 0.0f, .startHeight = 110.0f, .startZ = 5600.0f,
+    .allowed = FIT_SMALL | ALLOW(AIRCRAFT_F16), .recommended = AIRCRAFT_EXTRA,
+    .ceiling = 210.0f,
+    .medals = { 115.0f, 150.0f, 210.0f },
+    .tasks = {
+        GATE(0.0f, 100.0f, 4800.0f), GATE(0.0f, 100.0f, 4100.0f), GATE(0.0f, 100.0f, 3400.0f), GATE(0.0f, 100.0f, 2700.0f),
+        GATE(0.0f, 100.0f, 2000.0f), GATE(0.0f, 100.0f, 1300.0f), GATE(0.0f, 100.0f, 600.0f), GATE(0.0f, 100.0f, -100.0f),
+        GATE(0.0f, 100.0f, -800.0f), GATE(0.0f, 100.0f, -1500.0f), GATE(0.0f, 100.0f, -2200.0f), GATE(0.0f, 100.0f, -2900.0f),
+        GATE(0.0f, 100.0f, -3600.0f), GATE(0.0f, 100.0f, -4300.0f),
+    },
+},

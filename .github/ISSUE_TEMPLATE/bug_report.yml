@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce it
+      placeholder: |
+        1. Open mission 17 with the Spitfire
+        2. Lower the landing gear
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows, Linux, Android]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and version of the system
+      placeholder: "Pixel 8 with Android 16, or a PC with Windows 11 and an RTX 3060"
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Flight model
+      options: [Assisted, Realistic, It does not matter]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, graphics quality, and whether you use a keyboard, a gamepad or a touch screen.

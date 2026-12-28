@@ -1,0 +1,10 @@
+{
+    .key = "orbital-deck", .name = "Orbital Deck", .kind = KIND_LANDING, .difficulty = 3,
+    .briefing = "The Frigate Keeps Turning. Match Its Course and Touch Down.",
+    .map = MAP_ISLANDS, .timeOfDay = TIME_SUNSET,
+    .startX = -600.0f, .startHeight = 120.0f, .startZ = 9900.0f, .startYaw = -20.0f,
+    .allowed = ALLOW_HELICOPTERS, .recommended = AIRCRAFT_APACHE,
+    .medals = { 56.0f, 80.0f, 130.0f },
+    .objects = { { .type = OBJECT_FRIGATE, .x = 0.0f, .z = 8300.0f, .motion = MOTION_CIRCLE, .speed = -8.0f, .circleRadius = 700.0f } },
+    .tasks = { LAND(0.0f, 8300.0f) },
+},

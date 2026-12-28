@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "brand/**", ".github/assets/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/checks.sh
+
+  # Someone who builds the game on their own Linux computer.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the X11 headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+      - run: make deps
+      - run: make -j4
+      - run: make test
+
+  # The four files, built like a release. The APK gets a key that lasts only
+  # for this run, so it is not offered as a download.
+  release-files:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+      - name: Run the tests
+        shell: bash
+        run: C:/raylib/w64devkit/bin/make -j4 test
+      - name: Build the four files
+        shell: bash
+        run: C:/raylib/w64devkit/bin/make -j4 release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gabriel-test-build
+          path: |
+            dist/GABRIEL.exe
+            dist/GABRIEL.x86_64
+            dist/GABRIEL.aarch64
+          if-no-files-found: error
+          retention-days: 14

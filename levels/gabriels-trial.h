@@ -1,0 +1,16 @@
+{
+    .key = "gabriels-trial", .name = "Gabriel's Trial", .kind = KIND_FINAL, .difficulty = 5,
+    .briefing = "Everything You Have Learned: Rings, a Low Canyon and One Landing.",
+    .map = MAP_CANYON, .timeOfDay = TIME_SUNSET,
+    .weather = { .wind = { 4.0f, 0.0f, 2.0f }, .gusts = 3.0f, .turbulence = 0.2f },
+    .startX = 3600.0f, .startZ = 1350.0f,
+    .allowed = FIT_SMALL, .recommended = AIRCRAFT_SPITFIRE,
+    .medals = { 265.0f, 350.0f, 500.0f },
+    .tasks = {
+        RING(3600.0f, 120.0f, -1900.0f, 60.0f, 0.0f), RING(2900.0f, 220.0f, -3300.0f, 60.0f, 45.0f),
+        RING(1500.0f, 260.0f, -4100.0f, 60.0f, 75.0f), RING(300.0f, 330.0f, -3700.0f, 65.0f, 0.0f),
+        GATE(-377.0f, 160.0f, -2500.0f), GATE(-800.0f, 110.0f, -1700.0f), GATE(-520.0f, 110.0f, -900.0f),
+        GATE(100.0f, 110.0f, -200.0f), GATE(500.0f, 130.0f, 500.0f), RING(620.0f, 420.0f, 1900.0f, 70.0f, 0.0f),
+        RING(1900.0f, 330.0f, 3500.0f, 70.0f, -70.0f), LAND(3600.0f, 0.0f),
+    },
+},
