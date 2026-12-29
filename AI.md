@@ -126,7 +126,7 @@ git diff --check
 - A test for a bug must fail with the code before the fix.
 - If you change a mission, the physics or a control, the autopilot must still finish every mission without a penalty, with every aircraft that it accepts and with each device, and win the gold medal with the recommended one. `make fly LEVEL=key` tries one. Its hands must stay within the limits of a person, which are at the top of `include/demo.h`.
 - If you change a screen, look at it in a wide window, a small one, a tall one and a phone shape.
-- Say what you did not check. The owner has played on a real phone. Nobody has tried the web page on a real phone, in Safari or in Firefox, nor a real gamepad, the tilt, a Linux computer with its own graphics card, or a Mac yet.
+- Say what you did not check. The owner has played on a real phone. The web page has run in Chrome, Edge and Firefox on Windows. Nobody has tried it on a real phone or in Safari, nor a real gamepad, the tilt, a Linux computer with its own graphics card, or a Mac yet.
 
 ## Maintaining this guide
 

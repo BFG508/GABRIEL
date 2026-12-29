@@ -52,15 +52,28 @@ jobs:
       - run: make deps
       - run: make -j3
       - run: make test
+      # The Mac of GitHub has no graphics card, so the finished game must say it and
+      # wait for an answer. A copy that also takes the slow drawing of macOS without
+      # a card shows the game itself.
       - name: Open the game
         run: |
           mkdir -p build/first-run
-          XDG_DATA_HOME="$PWD/build/first-run" build/macos/disk-GABRIEL/GABRIEL.app/Contents/MacOS/GABRIEL > build/first-run/log.txt 2>&1 &
-          game=$!
-          sleep 20
-          screencapture -x build/first-run/screen.png || true
-          cat build/first-run/log.txt
-          kill "$game"
+          open_game() {     # program, name of the picture, seconds
+            XDG_DATA_HOME="$PWD/build/first-run/$2" "$1" > "build/first-run/$2.txt" 2>&1 &
+            game=$!
+            sleep "$3"
+            screencapture -x "build/first-run/$2.png" || true
+            cat "build/first-run/$2.txt"
+            kill "$game"
+          }
+          open_game build/macos/disk-GABRIEL/GABRIEL.app/Contents/MacOS/GABRIEL finished 10
+
+          copy="$RUNNER_TEMP/copy"
+          cp -Rp . "$copy"
+          sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' "$copy/vendor/raylib/src/external/glfw/src/nsgl_context.m"
+          rm "$copy/build/raylib/rglfw.o" "$copy/build/macos/GABRIEL"
+          make -C "$copy" build/macos/GABRIEL
+          open_game "$copy/build/macos/GABRIEL" without-card 60
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

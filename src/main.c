@@ -6,6 +6,34 @@
 #include "raylib.h"
 #include "target.h"
 
+#define NO_WINDOW "This computer could not open a window with OpenGL 2.1. Update the driver of its graphics card and try again."
+
+#if !defined(PLATFORM_ANDROID) && !defined(PLATFORM_WEB)
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Without a driver for OpenGL, raylib 5.5 asks for the place of a window that does not exist, and the program
+// breaks before InitWindow() returns. GLFW gives the reason just before, so the game ends there with a message.
+static void WatchOpening(int level, const char *text, va_list args) {
+    (void)level;        // Only warnings and worse arrive.
+    char line[512];
+    va_list copy;
+    va_copy(copy, args);
+    vsnprintf(line, sizeof line, text, copy);
+    va_end(copy);
+    printf("WARNING: %s\n", line);
+    fflush(stdout);
+    if (strncmp(text, "GLFW: Error: %i", 15) != 0) return;
+    int error = va_arg(args, int);
+    if (error != 0x10006 && error != 0x10007 && error != 0x10009) return;       // No OpenGL, an old one, or no format for the window.
+    ShowProblem(NO_WINDOW);
+    exit(1);
+}
+#endif
+
 int main(void) {
     SetTraceLogLevel(LOG_WARNING);
 #if defined(PLATFORM_ANDROID)
@@ -17,9 +45,15 @@ int main(void) {
     flags |= FLAG_WINDOW_HIGHDPI;       // All the pixels of a Retina screen.
 #endif
     SetConfigFlags(flags);
+#if defined(PLATFORM_WEB)
     InitWindow(1280, 720, "GABRIEL");
+#else
+    SetTraceLogCallback(WatchOpening);
+    InitWindow(1280, 720, "GABRIEL");
+    SetTraceLogCallback(NULL);
 #endif
-    if (!IsWindowReady()) { ShowProblem("This computer could not open a window with OpenGL 2.1. Update the driver of its graphics card and try again."); return 1; }
+#endif
+    if (!IsWindowReady()) { ShowProblem(NO_WINDOW); return 1; }
     if (!CanDrawOffscreen()) {
         ShowProblem("The graphics driver of this computer is too old for the game. Update it and try again.");
         CloseWindow();
