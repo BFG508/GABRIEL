@@ -54,7 +54,8 @@ jobs:
       - run: make test
       # The Mac of GitHub has no graphics card, so the finished game must say it and
       # wait for an answer. A copy that also takes the slow drawing of macOS without
-      # a card shows the game itself.
+      # a card shows the game itself. That drawing loses some large triangles of the
+      # sky and of the sea. The reason is not known, and no other system does it.
       - name: Open the game
         run: |
           mkdir -p build/first-run
