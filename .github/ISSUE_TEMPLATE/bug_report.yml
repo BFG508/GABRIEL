@@ -22,14 +22,14 @@ body:
     id: system
     attributes:
       label: System
-      options: [Windows, Linux, Android]
+      options: [Windows, Linux, macOS, Android, Web browser]
     validations:
       required: true
   - type: input
     id: device
     attributes:
       label: Device and version of the system
-      placeholder: "Pixel 8 with Android 16, or a PC with Windows 11 and an RTX 3060"
+      placeholder: "Pixel 8 with Android 16, a PC with Windows 11 and an RTX 3060, or Firefox 146 on that PC"
     validations:
       required: true
   - type: dropdown

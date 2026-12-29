@@ -4,7 +4,7 @@
     .map = MAP_ALPS, .timeOfDay = TIME_NOON, .followPath = true,
     .startX = 0.0f, .startHeight = 1500.0f, .startZ = 5000.0f,
     .allowed = FIT_SMALL, .recommended = AIRCRAFT_EXTRA,
-    .medals = { 70.0f, 95.0f, 175.0f },
+    .medals = { 75.0f, 102.0f, 190.0f },
     .tasks = {
         RING_TILTED(0.0f, 1250.0f, 3900.0f, 70.0f, 0.0f, -20.0f), RING_TILTED(0.0f, 950.0f, 2700.0f, 70.0f, 0.0f, -20.0f),
         RING_TILTED(0.0f, 650.0f, 1500.0f, 70.0f, 0.0f, -20.0f), RING_TILTED(0.0f, 360.0f, 300.0f, 65.0f, 0.0f, -18.0f),

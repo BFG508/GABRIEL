@@ -40,7 +40,38 @@ jobs:
       - run: make -j4
       - run: make test
 
-  # The eight files, built like a release. The APKs get a key that lasts only
+  # The two files for macOS. Nobody of the project has a Mac, so this also opens
+  # the game for a moment and keeps a picture of the screen.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make deps
+      - run: make -j3
+      - run: make test
+      - name: Open the game
+        run: |
+          mkdir -p build/first-run
+          XDG_DATA_HOME="$PWD/build/first-run" build/macos/disk-GABRIEL/GABRIEL.app/Contents/MacOS/GABRIEL > build/first-run/log.txt 2>&1 &
+          game=$!
+          sleep 20
+          screencapture -x build/first-run/screen.png || true
+          cat build/first-run/log.txt
+          kill "$game"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gabriel-test-build-macos
+          path: |
+            dist/*.dmg
+            build/first-run/
+          if-no-files-found: error
+          retention-days: 14
+
+  # The other eight files, built like a release. The APKs get a key that lasts only
   # for this run, so they are not offered as a download.
   release-files:
     runs-on: windows-latest

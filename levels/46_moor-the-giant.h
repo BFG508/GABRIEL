@@ -4,7 +4,7 @@
     .map = MAP_VALLEY, .timeOfDay = TIME_SUNSET,
     .startX = 250.0f, .startHeight = 190.0f, .startZ = 3300.0f,
     .allowed = ALLOW(AIRCRAFT_HINDENBURG), .recommended = AIRCRAFT_HINDENBURG,
-    .medals = { 125.0f, 165.0f, 235.0f },
+    .medals = { 195.0f, 255.0f, 365.0f },
     .objects = { { .type = OBJECT_MAST, .x = 700.0f, .z = 500.0f }, { .type = OBJECT_WINDSOCK, .x = 620.0f, .z = 560.0f } },
     .tasks = { MOOR(700.0f, 500.0f) },
 },

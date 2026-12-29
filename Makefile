@@ -1,14 +1,16 @@
 # GABRIEL
 #
 #   make            the game for this computer: dist/GABRIEL.exe or dist/GABRIEL.x86_64,
-#                   and its historical edition: dist/GABRIEL-Historical.exe or .x86_64
+#                   and its historical edition: dist/GABRIEL-Historical.exe or .x86_64.
+#                   On a Mac, dist/GABRIEL.dmg and dist/GABRIEL-Historical.dmg
 #   make run        builds and starts the game
 #   make test       runs the automatic tests
 #   make fly LEVEL=the-orbit    flies one mission by computer and shows the times
 #   make android    the two editions for Android: .apk
 #   make linux      the two for Linux, from Windows: .x86_64
 #   make linux-arm  the two for Linux on ARM, from Windows: .aarch64
-#   make release    the eight files at once
+#   make web        the two for browsers: .html, and a page for a server
+#   make release    the files for Windows, Linux and Android at once
 #   make deps       initializes the raylib 5.5 submodule in vendor/raylib
 #   make clean
 #
@@ -31,12 +33,17 @@ ifeq ($(OS),Windows_NT)
     LDLIBS := -lopengl32 -lgdi32 -lwinmm
     RESOURCE := build/gabriel.res.o
 else ifeq ($(shell uname),Darwin)
-    OUTPUT := dist/gabriel
-    HISTORICAL := dist/gabriel-historical
+    # Each program works on Macs with Apple and with Intel processors.
+    CC := cc -arch arm64 -arch x86_64 -mmacosx-version-min=11.0
+    ARCHIVE := libtool -static -o
+    OUTPUT := build/macos/GABRIEL
+    HISTORICAL := build/macos/GABRIEL-Historical
     TEST := build/tests
     TEST_HISTORICAL := build/tests-historical
     LDLIBS := -framework OpenGL -framework Cocoa -framework IOKit -framework CoreVideo -framework CoreAudio
-    GLFW_FLAGS := -x objective-c
+    # Apple marks OpenGL and sprintf as old, and raylib 5.5 uses both. This is
+    # only for raylib.
+    GLFW_FLAGS := -Wno-deprecated-declarations
 else
     OUTPUT := dist/GABRIEL.$(shell uname -m)
     HISTORICAL := dist/GABRIEL-Historical.$(shell uname -m)
@@ -49,9 +56,16 @@ else
     GLFW_FLAGS := -D_GLFW_X11 -Wno-unused-result
 endif
 
+ARCHIVE ?= ar rcs
+
 WARNINGS := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes -Werror
 CFLAGS = -std=c99 -O2 $(WARNINGS) -DGAME_VERSION=$(VERSION) -Iinclude -isystem $(RAYLIB_PATH)/src -DPLATFORM_DESKTOP
 RAYLIB_FLAGS := -std=gnu99 -O2 -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -I$(RAYLIB_PATH)/src -I$(RAYLIB_PATH)/src/external/glfw/include $(GLFW_FLAGS)
+
+# GLFW speaks to macOS in its own language.
+ifeq ($(shell uname),Darwin)
+build/raylib/rglfw.o: RAYLIB_FLAGS += -x objective-c
+endif
 
 # The number of the version is only written in the file VERSION, such as 2.1.0.
 VERSION := $(strip $(shell cat VERSION))
@@ -67,16 +81,20 @@ EDITION_SOURCES := $(shell grep -l GABRIEL_HISTORICAL src/*.c)
 HISTORICAL_OBJECTS := $(filter-out $(EDITION_SOURCES:src/%.c=build/%.o),$(OBJECTS)) $(EDITION_SOURCES:src/%.c=build/historical/%.o)
 RAYLIB_OBJECTS := $(addprefix build/raylib/,rcore.o rshapes.o rtextures.o rtext.o rmodels.o raudio.o utils.o rglfw.o)
 TEST_SOURCES := tests/tests.c
-TEST_PARTS := 1 2 3 4 5 6
+# Many short parts keep the processor busy until the end. "make" runs seven at a time.
+TEST_PARTS := $(shell seq 1 21)
 TEST_GROUPS := units historical $(TEST_PARTS)
 
-.PHONY: all run test fly android linux linux-arm release deps clean check-raylib $(TEST_GROUPS:%=test-%)
+.PHONY: all run test fly android web linux linux-arm macos release deps clean check-raylib $(TEST_GROUPS:%=test-%)
 
 all: $(OUTPUT) $(HISTORICAL)
+ifeq ($(shell uname),Darwin)
+all: macos
+endif
 
 $(OUTPUT): $(OBJECTS)
 $(HISTORICAL): $(HISTORICAL_OBJECTS)
-$(OUTPUT) $(HISTORICAL): build/libraylib.a $(RESOURCE) | dist
+$(OUTPUT) $(HISTORICAL): build/libraylib.a $(RESOURCE) | $(patsubst %/,%,$(dir $(OUTPUT)))
 	$(CC) $(filter-out build/gabriel.res.o,$(filter build/%.o,$^)) $(RESOURCE) build/libraylib.a $(LDFLAGS) $(LDLIBS) -o $@
 	@echo "Ready: $@"
 
@@ -92,7 +110,7 @@ build/raylib/%.o: Makefile | build/raylib check-raylib
 	$(CC) $(RAYLIB_FLAGS) -c $(RAYLIB_PATH)/src/$*.c -o $@
 
 build/libraylib.a: $(RAYLIB_OBJECTS)
-	ar rcs $@ $^
+	$(ARCHIVE) $@ $^
 
 build/gabriel.res.o: brand/gabriel.rc $(wildcard brand/gabriel.ico) VERSION | build
 	windres $(VERSION_FLAGS) $< -O coff -o $@
@@ -110,11 +128,11 @@ test: $(TEST) $(TEST_HISTORICAL)
 	@$(MAKE) --no-print-directory $(if $(filter -j%,$(MAKEFLAGS)),,-j7) $(TEST_GROUPS:%=test-%)
 	@echo "All tests passed"
 
-$(filter-out test-historical,$(TEST_GROUPS:%=test-%)): test-%:
+$(filter-out test-historical,$(TEST_GROUPS:%=test-%)): test-%: $(TEST)
 	@APPDATA=build/test-data XDG_DATA_HOME=build/test-data $(TEST) $(if $(filter units,$*),units,part $* $(words $(TEST_PARTS)))
 
 # The shapes and the texts that change with the edition.
-test-historical: | build/test-data/historical
+test-historical: $(TEST_HISTORICAL) | build/test-data/historical
 	@APPDATA=build/test-data/historical XDG_DATA_HOME=build/test-data/historical $(TEST_HISTORICAL) units
 
 # A computer pilot flies one mission with every aircraft and shows its times.
@@ -123,6 +141,14 @@ fly: $(TEST)
 
 android: | build dist check-raylib
 	RAYLIB_PATH="$(RAYLIB_PATH)" sh android/build.sh
+
+# From Windows or Linux. The first time it downloads Emscripten.
+web: | build dist check-raylib
+	RAYLIB_PATH="$(RAYLIB_PATH)" sh web/build.sh
+
+# On a Mac, "make" does this too.
+macos: $(OUTPUT) $(HISTORICAL)
+	sh macos/build.sh
 
 # On Linux the game is built by "make" itself.
 ifeq ($(OS),Windows_NT)
@@ -146,7 +172,7 @@ deps:
 check-raylib:
 	@test -n "$(RAYLIB_PATH)" || { echo "raylib 5.5 was not found. Run 'make deps' or set RAYLIB_PATH."; exit 1; }
 
-build build/raylib build/historical build/test-data/historical dist:
+build build/raylib build/historical build/macos build/test-data/historical dist:
 	mkdir -p $@
 
 clean:

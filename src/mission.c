@@ -82,7 +82,9 @@ void RestartMission(Mission *mission, World *world, Flight *flight, AircraftId a
         float ahead = GetMapPathCenter(level->map, level->startZ - 200.0f) - GetMapPathCenter(level->map, level->startZ);
         yaw = -atan2f(ahead, 200.0f) * RAD2DEG;
     }
-    StartFlight(flight, world, aircraft, (Vector3){ x, y, level->startZ }, yaw, spec->cruiseSpeed * 0.9f * GetThinAir(y), onGround, assisted);
+    float speed = spec->cruiseSpeed * 0.9f * GetThinAir(y);
+    if (level->startSpeed > 0.0f) speed = fminf(speed, level->startSpeed);
+    StartFlight(flight, world, aircraft, (Vector3){ x, y, level->startZ }, yaw, speed, onGround, assisted);
     flight->aerobatic = level->aerobatic;
     flight->ditching = level->ditching;
     if (level->engineFailure) {

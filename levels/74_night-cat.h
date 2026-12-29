@@ -5,7 +5,7 @@
     .weather = { .wind = { 3.0f, 0.0f, 3.0f }, .turbulence = 0.1f },
     .startX = 0.0f, .startZ = 9630.0f,
     .allowed = ALLOW_FIGHTERS, .recommended = AIRCRAFT_TOMCAT,
-    .medals = { 140.0f, 180.0f, 260.0f },
+    .medals = { 165.0f, 210.0f, 305.0f },
     .objects = {
         { .type = OBJECT_CARRIER, .x = 0.0f, .z = 9500.0f, .motion = MOTION_STRAIGHT, .speed = 8.0f },
         { .type = OBJECT_FRIGATE, .x = 450.0f, .z = 9000.0f, .motion = MOTION_STRAIGHT, .speed = 8.0f },

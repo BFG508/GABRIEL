@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "worker.h"
+
 #define GRID (TERRAIN_CELLS + 1)
 
 // --- Map layouts -----------------------------------------------------------
@@ -242,6 +244,7 @@ bool InitWorld(World *world, MapId map, TimeOfDay timeOfDay, Weather weather,
             heights[j * GRID + i] = GetNaturalHeight(map, (float)i * TERRAIN_CELL_SIZE - TERRAIN_HALF_SIZE,
                                                   (float)j * TERRAIN_CELL_SIZE - TERRAIN_HALF_SIZE);
         }
+        ShareTurn();
     }
 
     const WorldObject *mapObjects = NULL;

@@ -4,6 +4,6 @@
     .map = MAP_ISLANDS, .timeOfDay = TIME_MORNING,
     .startX = -3260.0f, .startZ = 3750.0f, .startYaw = -30.0f,
     .allowed = ALLOW_LIGHT | ALLOW_HELICOPTERS, .recommended = AIRCRAFT_CESSNA,
-    .medals = { 155.0f, 200.0f, 290.0f },
+    .medals = { 185.0f, 240.0f, 345.0f },
     .tasks = { LAND(0.0f, 0.0f) },
 },

@@ -27,6 +27,7 @@ typedef struct Settings {
     bool showHelp;              // Control hints during the flight.
     bool reduceMotion;          // Screens change without sliding.
     bool windowed;              // Full screen by default.
+    bool flagOf1936;            // On the Hindenburg of the historical edition.
     int units;                  // Units
     float uiScale;              // 0.8..1.3
     float sensitivity;          // 0.5..1.5

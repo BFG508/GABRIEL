@@ -6,7 +6,7 @@
     .startX = 1300.0f, .startHeight = 170.0f, .startZ = 9800.0f,
     .allowed = FIT_SMALL | ALLOW(AIRCRAFT_F16), .recommended = AIRCRAFT_SPITFIRE,
     .corridor = 150.0f, .ceiling = 320.0f,
-    .medals = { 80.0f, 115.0f, 170.0f },
+    .medals = { 82.0f, 118.0f, 175.0f },
     .tasks = {
         GATE(1200.0f, 170.0f, 8600.0f), GATE(700.0f, 160.0f, 7300.0f), GATE(200.0f, 170.0f, 6000.0f),
         GATE(-500.0f, 180.0f, 4800.0f), GATE(-1100.0f, 180.0f, 3500.0f), GATE(-2100.0f, 170.0f, 2200.0f),

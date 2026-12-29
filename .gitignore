@@ -9,6 +9,8 @@
 *.dll
 *.exe
 *.apk
+*.dmg
+*.app/
 *.idsig
 *.pdb
 *.log

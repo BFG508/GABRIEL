@@ -122,6 +122,6 @@ void BuildBeluga(AircraftModel *model);
 void BuildMriya(AircraftModel *model);
 void BuildFokker(AircraftModel *model);
 void BuildMi26(AircraftModel *model);
-void BuildHindenburg(AircraftModel *model);
+void BuildHindenburg(AircraftModel *model, bool flag);     // The usual edition of the game has no flag to show.
 
 #endif

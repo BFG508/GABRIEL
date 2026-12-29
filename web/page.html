@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GABRIEL</title>
+<meta name="description" content="A flight game with 21 aircraft and 75 missions, in one page.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070e26">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- links -->
+<style>
+/* The colors of src/canvas.c, and behind them the night blue of src/studio.c. */
+:root {
+  --night: #070e26; --line: #3460a0; --ivory: #f4f8fd; --muted: #aac4e6; --accent: #66bfff; --action: #ffc242; --ink: #081c3e;
+  --edge-left: env(safe-area-inset-left, 0px); --edge-top: env(safe-area-inset-top, 0px);
+  --edge-right: env(safe-area-inset-right, 0px); --edge-bottom: env(safe-area-inset-bottom, 0px);
+}
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--night); color: var(--ivory); font: 18px/1.5 system-ui, sans-serif; }
+#canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; background: var(--night); text-align: center; }
+#wait[hidden] { display: none; }
+#wait p { margin: 0; max-width: 34em; color: var(--muted); }
+#wait button { padding: 12px 32px; border: 0; border-radius: 10px; background: var(--action); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+#wait button:focus-visible { outline: 3px solid var(--ivory); outline-offset: 3px; }
+/* The logo of the studio, with the place, the movement and the times of DrawStudio() in src/studio.c:
+   the bars slide in, the bolt falls between them, the stars light up, and the name rises. */
+#studio { position: fixed; inset: 0; width: 100%; height: 100%; }
+#studio * { animation: 0.3s cubic-bezier(0.333, 0, 0.667, 1) backwards; }
+#mark path:nth-child(-n+2) { animation-name: from-left; }
+#mark path:nth-child(3), #mark path:nth-child(4) { animation-name: from-right; }
+#mark path:nth-child(n+5) { animation-name: appear; animation-duration: 0.05s; }
+#mark path:nth-child(5) { animation-delay: 0.260s; }
+#mark path:nth-child(6) { animation-delay: 0.278s; }
+#mark path:nth-child(7) { animation-delay: 0.296s; }
+#mark path:nth-child(8) { animation-delay: 0.314s; }
+#mark path:nth-child(9) { animation-delay: 0.332s; }
+#mark path:nth-child(10) { animation-delay: 0.350s; }
+#mark path:nth-child(11) { animation-delay: 0.368s; }
+#mark path:nth-child(12) { animation-delay: 0.386s; }
+#mark circle { animation-name: light; animation-duration: 0.14s; transform-box: fill-box; transform-origin: center; }
+#mark circle:nth-child(13) { animation-delay: 0.46s; }
+#mark circle:nth-child(n+15) { animation-delay: 0.53s; }
+#mark circle:nth-child(14) { animation-delay: 0.60s; }
+#name { animation: rise 0.4s cubic-bezier(0.333, 0, 0.667, 1) 0.5s backwards; }
+@keyframes from-left { from { opacity: 0; transform: translateX(-20.5px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(20.5px); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes light { from { transform: scale(0); } }
+@keyframes rise { from { opacity: 0; transform: translateY(9.3px); } }
+.held #studio * { animation-play-state: paused; }
+.still #studio * { animation: none; }
+@media (prefers-reduced-motion: reduce) { #studio * { animation: none; } }
+</style>
+</head>
+<body>
+<script>
+{
+  const root = document.documentElement;
+  // A browser that has just opened skips images, and the bolt would fall in one of them. The logo
+  // starts to move after five images in a row on time, or after 0.8 seconds.
+  root.classList.add('held');
+  let last = 0, onTime = 0;
+  const look = (time) => {
+    onTime = last && time - last < 40 ? onTime + 1 : 0;
+    last = time;
+    if (onTime >= 5 || performance.now() > 800) root.classList.remove('held');
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+  // The same setting that the game reads: Reduce Motion in Menus.
+  try { if (/^reduceMotion 1/m.test(localStorage.getItem('GABRIEL/gabriel.save'))) root.classList.add('still'); } catch (error) { /* A browser without saves. */ }
+}
+</script>
+<canvas id="canvas" tabindex="0" aria-label="GABRIEL, a Flight Game"></canvas>
+<main id="wait" role="status">
+  <svg id="studio" viewBox="0 0 960 540" role="img" aria-label="Zoriox Entertainment">
+    <!-- web/build.sh puts here the shapes of brand/zoriox.svg. The game draws the letters a little nearer to the mark. -->
+    <g id="mark" transform="translate(123.43 13) scale(1.11429)">
+<!-- mark -->
+    </g>
+    <g transform="translate(136.3 0.93) scale(1.07407)"><g id="name">
+<!-- name -->
+    </g></g>
+  </svg>
+  <p id="message"></p>
+  <button id="again" type="button" hidden>Start Again</button>
+  <noscript><style>#studio { display: none; }</style><p>GABRIEL Needs JavaScript. Allow It for This Page and Load It Again.</p></noscript>
+</main>
+<script>
+'use strict';
+const wait = document.getElementById('wait'), again = document.getElementById('again');
+again.addEventListener('click', () => location.reload());
+var Module = {
+  canvas: document.getElementById('canvas'),
+  showGame: () => { wait.hidden = true; Module.canvas.focus(); },
+  showProblem: (text, canRetry) => {
+    document.getElementById('studio').style.display = 'none';
+    document.getElementById('message').textContent = text;
+    again.hidden = !canRetry;
+    wait.hidden = false;
+  },
+  onAbort: () => Module.showProblem('The Game Stopped. Your Times Are Safe.', true),
+};
+</script>
+<!-- web/build.sh turns the next script into plain text, which the browser does not run by itself. -->
+{{{ SCRIPT }}}
+<script>
+// Reading the game and waking the graphics card up take a moment in which
+// nothing moves, so they start when the logo is complete.
+const movements = document.getElementById('studio').getAnimations({ subtree: true });
+Promise.allSettled(movements.map((movement) => movement.finished)).then(() => {
+  if (!window.WebAssembly || !document.createElement('canvas').getContext('webgl2')) {
+    Module.showProblem('GABRIEL Needs WebGL 2 and This Browser Does Not Offer It. Update the Browser, or Switch On Its Hardware Acceleration.', false);
+    return;
+  }
+  const game = document.createElement('script');
+  game.textContent = document.getElementById('mainScript').textContent;
+  document.body.append(game);
+});
+</script>
+<!-- offline -->
+</body>
+</html>

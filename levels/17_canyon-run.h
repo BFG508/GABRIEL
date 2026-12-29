@@ -5,7 +5,7 @@
     .startX = 0.0f, .startHeight = 110.0f, .startZ = 5600.0f,
     .allowed = FIT_SMALL | ALLOW(AIRCRAFT_F16), .recommended = AIRCRAFT_EXTRA,
     .ceiling = 210.0f,
-    .medals = { 115.0f, 150.0f, 210.0f },
+    .medals = { 125.0f, 165.0f, 230.0f },
     .tasks = {
         GATE(0.0f, 100.0f, 4800.0f), GATE(0.0f, 100.0f, 4100.0f), GATE(0.0f, 100.0f, 3400.0f), GATE(0.0f, 100.0f, 2700.0f),
         GATE(0.0f, 100.0f, 2000.0f), GATE(0.0f, 100.0f, 1300.0f), GATE(0.0f, 100.0f, 600.0f), GATE(0.0f, 100.0f, -100.0f),

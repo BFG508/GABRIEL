@@ -14,6 +14,7 @@ static double started, shown, due;  // `due`: when the next frame may start, wit
 static int limit;                   // Images per second, or 0.
 static bool loose, checked;         // Without waiting for the screen.
 static float waited;
+static float lateShare = -1.0f;      // Of the last images in a browser. Negative: not measured yet.
 static int frames;
 
 // --- Decisions -------------------------------------------------------------
@@ -59,13 +60,21 @@ int GetEvenImages(float period, int perSecond) {
     return whole >= 1.0f && fabsf(images - whole) < 0.03f * whole ? (int)whole : 0;
 }
 
+float LearnLate(float late, float interval, float goal) {
+    if (interval > 0.25f) return late;          // The page was hidden, or something was loading.
+    return Lerp(late, interval > goal * 1.3f ? 1.0f : 0.0f, 0.04f);
+}
+
+// With every image on time there is room for more, and with one late in eight there is too much work.
+float GetLateWork(float late, float goal) { return goal * 0.80f * (0.35f + 5.2f * late); }
+
 // --- The clock -------------------------------------------------------------
 
 static void FitLimit(void) {
     int images = GetEvenImages(pace.period, limit);
     if (checked && pace.least == images && loose == (images == 0)) return;
     checked = true;
-    loose = images == 0;
+    loose = images == 0 && !IsWebPage();
     pace.least = images;
     pace.images = images > 1 ? images : 1;
     pace.parallel = false;
@@ -88,6 +97,9 @@ static void WaitUntil(double moment) {
     while (GetTime() < moment) {}
 }
 
+// Going below 60 images per second only to reach a faster screen is not worth it.
+static float GetGoal(void) { return fmaxf(GetWantedPeriod(), 1.0f / 60.0f); }
+
 float BeginFrame(void) {
     if (frames++ % 120 == 0) {
         float period = GetRefreshPeriod();
@@ -95,8 +107,19 @@ float BeginFrame(void) {
         FitLimit();
     }
     CheckGamepads();
+    // A browser starts each image when it wants to. With fewer images per second, the others go by.
+    if (WaitForScreen()) {
+        while (due > GetTime() + (double)pace.period * 0.5) WaitForScreen();
+        double now = GetTime(), length = limit > 0 ? 1.0 / (double)limit : 0.0;
+        due = due > now - length ? due + length : now + length;
+        PollInputEvents();
+        float passed = (float)(now - started);
+        started = now;
+        lateShare = LearnLate(fmaxf(lateShare, 0.0f), passed, GetGoal());
+        return GetSteadyTime(passed, pace.period);
+    }
     if (loose) {
-        if (IsWindowMinimized()) WaitTime(0.05);
+        if (IsWindowCovered()) WaitTime(0.05);
         double before = GetTime(), length = 1.0 / (double)limit;
         if (due > before && due < before + 0.05) WaitUntil(due);
         double now = GetTime();
@@ -108,7 +131,7 @@ float BeginFrame(void) {
         return passed;
     }
     if (!IsPhone()) {
-        if (IsWindowMinimized()) WaitTime(0.05);
+        if (IsWindowCovered()) WaitTime(0.05);
         double wait = shown + (double)GetPaceDelay(&pace) - GetTime();
         if (wait > 0.0005 && wait < 0.05) WaitTime(wait);
     }
@@ -133,7 +156,7 @@ void EndFrame(void) {
     if (!pace.parallel) WaitForGraphics();
     float work = (float)(GetTime() - started);
     SwapScreenBuffer();
-    if (!pace.parallel && !IsPhone()) WaitForGraphics();
+    if (!pace.parallel && !IsPhone() && !IsWebPage()) WaitForGraphics();
     double now = GetTime();
     float interval = (float)(now - shown);
     LearnPace(&pace, pace.parallel ? interval : work, interval);
@@ -145,7 +168,7 @@ void ForgetPace(void) {
     started = shown = GetTime();
 }
 
-void ForgetFrameWork(void) { pace.work = 0.0f; }
-float GetFrameWork(void) { return pace.work; }
+void ForgetFrameWork(void) { pace.work = 0.0f; lateShare = -1.0f; }
+float GetFrameWork(void) { return !IsWebPage() ? pace.work : lateShare < 0.0f ? 0.0f : GetLateWork(lateShare, GetGoal()); }
 float GetScreenPeriod(void) { return pace.period; }
 float GetWantedPeriod(void) { return limit > 0 ? 1.0f / (float)limit : pace.period; }

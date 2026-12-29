@@ -4,6 +4,6 @@
     .map = MAP_CANYON, .timeOfDay = TIME_NOON,
     .startX = 3600.0f, .startHeight = 480.0f, .startZ = 8800.0f,
     .allowed = ALLOW_LARGE | ALLOW(AIRCRAFT_FALCON), .recommended = AIRCRAFT_JUMBO,
-    .medals = { 93.0f, 125.0f, 175.0f },
+    .medals = { 86.0f, 116.0f, 160.0f },
     .tasks = { LAND(3600.0f, 0.0f) },
 },

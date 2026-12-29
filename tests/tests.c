@@ -17,6 +17,7 @@
 #include "kit.h"
 #include "options.h"
 #include "pace.h"
+#include "physics.h"
 #include "platform.h"
 #include "profile.h"
 #include "render.h"
@@ -48,6 +49,8 @@ static void TestProfile(void) {
     saved.settings.frameRate = MAX_FRAME_RATE;
     saved.settings.resolution = 1440;
     saved.settings.windowSize = 720;
+    CHECK(saved.settings.flagOf1936);
+    saved.settings.flagOf1936 = false;
     saved.settings.balanced = QUALITY_ULTRA;
     saved.settings.balancedFor = 123456;
     saved.lastLevel = 17;
@@ -275,9 +278,22 @@ static bool IsTitleCase(const char *text) {
     return true;
 }
 
+// The descriptions of the aircraft and of their pieces are normal prose. Each
+// sentence starts with a capital letter or a number, and only names have more.
+static bool IsProse(const char *text) {
+    bool starts = true;
+    for (const char *c = text; *c != '\0'; c++) {
+        if (starts && *c >= 'a' && *c <= 'z') return false;
+        if (*c != ' ') starts = false;
+        if (strchr(".?!", *c) != NULL && c[1] == ' ') starts = true;
+    }
+    return !IsTitleCase(text) && strlen(text) > 0 && strchr(".?!", text[strlen(text) - 1]) != NULL;
+}
+
 static void TestTexts(void) {
     CHECK(IsTitleCase("Line Up With the Runway, Slow Down and Stop on It.") && IsTitleCase("Land and Stop") && IsTitleCase("Quick: The F-16"));
     CHECK(!IsTitleCase("Land and stop") && !IsTitleCase("Out Of Time") && !IsTitleCase("Up. the End") && !IsTitleCase("Stop on it."));
+    CHECK(IsProse("It turns. Then it lands.") && !IsProse("It Turns. Then It Lands.") && !IsProse("It turns. then it lands.") && !IsProse("It turns"));
     CHECK(IsTitleCase("At 900 km/h or 20 mm Wide") && !IsTitleCase("At 900 km/h or so Wide"));
     for (int i = 0; i < GetLevelCount(); i++) {
         CHECK(IsTitleCase(GetLevel(i)->name) && IsTitleCase(GetLevel(i)->briefing) && IsTitleCase(GetLevelKindName(GetLevel(i)->kind)));
@@ -286,7 +302,7 @@ static void TestTexts(void) {
     }
     for (int i = 0; i < AIRCRAFT_COUNT; i++) {
         const AircraftSpec *spec = GetAircraft((AircraftId)i);
-        CHECK(IsTitleCase(spec->name) && IsTitleCase(spec->role) && IsTitleCase(spec->summary));
+        CHECK(IsTitleCase(spec->name) && IsTitleCase(spec->role) && IsProse(spec->summary));
     }
     for (int i = 0; i < MAP_COUNT; i++) CHECK(IsTitleCase(GetMapName((MapId)i)));
     for (int i = 0; i < FOLLOW_MODE_COUNT; i++) CHECK(IsTitleCase(GetCameraName((FollowMode)i)));
@@ -356,6 +372,135 @@ static void TestFlight(void) {
         for (int s = 0; s < 120 * 20; s++) StepFlight(&calm, &world, (PilotInput){ .throttleSet = -1.0f }, FLIGHT_STEP);
         CHECK(calm.crash == CRASH_NONE && fabsf(calm.bank) < 0.1f && fabsf(calm.position.y - 900.0f) < 160.0f);
     }
+    FreeWorld(&world);
+}
+
+static bool IsNear(float value, float expected, float share) { return fabsf(value - expected) <= fabsf(expected) * share; }
+
+// The formulas, against tables and against what they must give in the simple cases.
+static void TestPhysics(void) {
+    static const struct { float altitude, temperature, pressure, density; } standard[] = {      // ISO 2533.
+        { 0.0f, 288.15f, 101325.0f, 1.2250f }, { 5000.0f, 255.65f, 54020.0f, 0.7361f }, { 11000.0f, 216.65f, 22632.0f, 0.3639f }, { 20000.0f, 216.65f, 5475.0f, 0.08803f }, { 32000.0f, 228.65f, 868.0f, 0.01322f },
+    };
+    for (int i = 0; i < COUNT_OF(standard); i++) {
+        Air air = GetAir(standard[i].altitude);
+        CHECK(IsNear(air.temperature, standard[i].temperature, 0.002f) && IsNear(air.pressure, standard[i].pressure, 0.004f) && IsNear(air.density, standard[i].density, 0.004f));
+        CHECK(IsNear(air.soundSpeed, sqrtf(1.4f * 287.05f * air.temperature), 0.001f));
+    }
+    // At rest, the momentum theory: v = sqrt(T / 2 rho A). With speed, each value has to solve the equation of Glauert.
+    float weight = 35000.0f, area = PI * 5.5f * 5.5f, hover = sqrtf(weight / (2.0f * SEA_LEVEL_DENSITY * area));
+    CHECK(IsNear(GetRotorInflow(weight, SEA_LEVEL_DENSITY, area, 0.0f, 0.0f), hover, 0.001f));
+    float down = GetRotorInflow(weight, SEA_LEVEL_DENSITY, area, 3.0f, 40.0f);
+    CHECK(IsNear(down * hypotf(40.0f, 3.0f + down), hover * hover, 0.01f));
+    CHECK(IsNear(GetRotorCushion(5.0f, 5.0f), 16.0f / 15.0f, 0.001f) && GetRotorCushion(50.0f, 5.0f) < 1.001f);
+    CHECK(IsNear(GetGroundEffect(1.0f, 10.0f), 0.719f, 0.001f) && GetGroundEffect(30.0f, 10.0f) > 0.99f);
+    for (int i = 0; i < AIRCRAFT_COUNT; i++) {
+        const AircraftSpec *spec = GetAircraft((AircraftId)i);
+        int before = failures;
+        if (spec->engine == ENGINE_PISTON) {
+            // The propeller never gives more power than it gets, and it pulls less as it goes faster.
+            float last = GetPropellerThrust(spec, spec->power, SEA_LEVEL_DENSITY, 0.0f);
+            CHECK(IsNear(last, spec->thrustStatic, 0.01f));
+            for (float speed = 10.0f; speed < 200.0f; speed += 10.0f) {
+                float thrust = GetPropellerThrust(spec, spec->power, SEA_LEVEL_DENSITY, speed);
+                CHECK(thrust < last && thrust * speed < spec->power);
+                last = thrust;
+            }
+            CHECK(GetPistonPower(spec, 9000.0f) < GetPistonPower(spec, 0.0f));
+        } else if (spec->engine == ENGINE_JET) {
+            CHECK(IsNear(GetJetThrust(spec, GetAir(0.0f), 0.0f), spec->thrustStatic, 0.03f));
+            CHECK(GetJetThrust(spec, GetAir(11000.0f), 0.8f) < 0.6f * spec->thrustStatic);
+        }
+        if (spec->wingArea > 0.0f && spec->engine != ENGINE_AIRSHIP) {
+            CHECK(GetWaveDrag(spec, spec->machCrit * 0.8f) < 0.001f && GetWaveDrag(spec, 1.1f) > 0.001f);
+            Vector3 inertia = GetInertia(spec);        // No solid body can have one that is larger than the other two together.
+            CHECK(inertia.x > 0.0f && inertia.z > 0.0f && inertia.y > fmaxf(inertia.x, inertia.z) && inertia.y < inertia.x + inertia.z);
+        }
+        if (failures > before) printf("  in the physics of %s\n", spec->name);
+    }
+}
+
+// Level flight at full power. Returns how much the speed changes in the last two seconds.
+static float GetSpeedGain(const World *world, AircraftId id, float altitude, float speed) {
+    Flight flight;
+    float before = 0.0f;
+    StartFlight(&flight, world, id, (Vector3){ 0.0f, altitude, 0.0f }, 0.0f, speed, false, true);
+    flight.throttle = flight.power = 1.0f;
+    flight.velocity = (Vector3){ 0.0f, 0.0f, -speed };
+    for (int s = 0; s < 120 * 6; s++) {
+        float path = ((altitude - flight.position.y) * 0.02f - flight.velocity.y * 0.06f) * 30.0f / fmaxf(flight.airspeed, 1.0f);
+        StepFlight(&flight, world, (PilotInput){ .throttleSet = 1.0f, .pitch = ClampF(path, -1.0f, 1.0f) }, FLIGHT_STEP);
+        if (s == 120 * 4) before = flight.airspeed;
+    }
+    return flight.airspeed - before;
+}
+
+// Each aircraft against the numbers that the game shows and what is published about the real one.
+static void TestPerformance(void) {
+    static World world;
+    // The height where each one reaches the top speed that the game shows for it.
+    static const float heights[AIRCRAFT_COUNT] = {
+        [AIRCRAFT_CESSNA] = 300.0f, [AIRCRAFT_EXTRA] = 300.0f, [AIRCRAFT_FOKKER] = 300.0f, [AIRCRAFT_SPITFIRE] = 7500.0f, [AIRCRAFT_F16] = 12000.0f, [AIRCRAFT_TYPHOON] = 12000.0f,
+        [AIRCRAFT_TOMCAT] = 12000.0f, [AIRCRAFT_BERKUT] = 11000.0f, [AIRCRAFT_SR71] = 24500.0f, [AIRCRAFT_B2] = 5000.0f, [AIRCRAFT_FALCON] = 6000.0f, [AIRCRAFT_A320] = 9000.0f,
+        [AIRCRAFT_CONCORDE] = 17000.0f, [AIRCRAFT_TU144] = 17000.0f, [AIRCRAFT_BELUGA] = 7000.0f, [AIRCRAFT_JUMBO] = 10000.0f, [AIRCRAFT_MRIYA] = 9000.0f,
+        [AIRCRAFT_H145] = 400.0f, [AIRCRAFT_APACHE] = 400.0f, [AIRCRAFT_MI26] = 400.0f, [AIRCRAFT_HINDENBURG] = 400.0f,
+    };
+    CHECK(InitWorld(&world, MAP_ISLANDS, TIME_NOON, (Weather){ 0 }, NULL, 0));
+    for (int i = 0; i < AIRCRAFT_COUNT; i++) {
+        int before = failures;
+        float top = GetTopSpeed(GetAircraft((AircraftId)i));
+        CHECK(GetSpeedGain(&world, (AircraftId)i, heights[i], top * 0.93f) > 0.0f);
+        CHECK(GetSpeedGain(&world, (AircraftId)i, heights[i], top * 1.07f) < 0.0f);
+        if (failures > before) printf("  in the top speed of %s\n", GetAircraft((AircraftId)i)->name);
+    }
+    Flight flight;
+    for (int i = 0; i < AIRCRAFT_COUNT; i++) {
+        const AircraftSpec *spec = GetAircraft((AircraftId)i);
+        int before = failures;
+        if (IsHelicopter((AircraftId)i)) {
+            // Without the engine, the air that comes up keeps the rotor turning, and it goes down as fast as a real one.
+            StartFlight(&flight, &world, (AircraftId)i, (Vector3){ 0.0f, 2000.0f, 0.0f }, 0.0f, 32.0f, false, true);
+            flight.engineFailed = true;
+            float lowest = 2.0f, start = 0.0f;
+            for (int s = 0; s < 120 * 60; s++) {
+                StepFlight(&flight, &world, (PilotInput){ .throttleSet = 32.0f / spec->maxSpeed }, FLIGHT_STEP);
+                if (s == 120 * 30) start = flight.position.y;
+                if (s >= 120 * 30) lowest = fminf(lowest, flight.rotorSpeed);
+            }
+            float sink = (start - flight.position.y) / 30.0f;
+            CHECK(flight.crash == CRASH_NONE && lowest > 0.80f && sink > 6.0f && sink < 18.0f);
+        } else if (spec->engine != ENGINE_AIRSHIP) {
+            // Without the engine nothing adds energy, whatever the stick does in calm air.
+            Rng rng = { (uint32_t)(i + 5) };
+            PilotInput input = { .throttleSet = 0.0f };
+            StartFlight(&flight, &world, (AircraftId)i, (Vector3){ 0.0f, 3000.0f, 0.0f }, 0.0f, spec->cruiseSpeed, false, false);
+            flight.engineFailed = true;
+            flight.throttle = flight.power = 0.0f;
+            float energy = 1.0e9f, rise = 0.0f;
+            for (int s = 0; s < 120 * 20 && flight.position.y > 500.0f; s++) {
+                if (s % 60 == 0) input = (PilotInput){ .pitch = RngRange(&rng, -0.5f, 1), .roll = RngRange(&rng, -1, 1), .yaw = RngRange(&rng, -1, 1), .throttleSet = 0.0f };
+                StepFlight(&flight, &world, input, FLIGHT_STEP);
+                float now = GRAVITY * flight.position.y + 0.5f * Vector3LengthSqr(flight.velocity);
+                rise = fmaxf(rise, now - energy);
+                energy = now;
+            }
+            CHECK(rise < 0.002f * spec->cruiseSpeed * spec->cruiseSpeed * 0.5f);
+            // A steady turn: the rate comes from the bank and the speed.
+            StartFlight(&flight, &world, (AircraftId)i, (Vector3){ 0.0f, 2000.0f, 0.0f }, 0.0f, spec->cruiseSpeed, false, true);
+            for (int s = 0; s < 120 * 12; s++) StepFlight(&flight, &world, (PilotInput){ .roll = 0.6f, .throttleSet = 0.7f }, FLIGHT_STEP);
+            float course = atan2f(flight.velocity.x, -flight.velocity.z), bank = flight.bank, speed = flight.airspeed;
+            for (int s = 0; s < 120; s++) StepFlight(&flight, &world, (PilotInput){ .roll = 0.6f, .throttleSet = 0.7f }, FLIGHT_STEP);
+            CHECK(IsNear(WrapAngle(atan2f(flight.velocity.x, -flight.velocity.z) - course), GRAVITY * tanf(bank) / speed, 0.12f));
+        }
+        if (failures > before) printf("  in the flight of %s\n", spec->name);
+    }
+    // The ships of this family needed some four or five times their length to turn (NACA, report 333).
+    StartFlight(&flight, &world, AIRCRAFT_HINDENBURG, (Vector3){ 0.0f, 400.0f, 0.0f }, 0.0f, 30.0f, false, true);
+    for (int s = 0; s < 120 * 90; s++) StepFlight(&flight, &world, (PilotInput){ .roll = 1.0f, .throttleSet = 0.9f }, FLIGHT_STEP);
+    float course = atan2f(flight.velocity.x, -flight.velocity.z);
+    for (int s = 0; s < 120 * 10; s++) StepFlight(&flight, &world, (PilotInput){ .roll = 1.0f, .throttleSet = 0.9f }, FLIGHT_STEP);
+    float radius = GetGroundSpeed(&flight) * 10.0f / fabsf(WrapAngle(atan2f(flight.velocity.x, -flight.velocity.z) - course));
+    CHECK(radius > 3.5f * flight.spec->length && radius < 5.5f * flight.spec->length);
     FreeWorld(&world);
 }
 
@@ -509,6 +654,12 @@ static void TestPace(void) {
     // The game counts whole images, and real time after a pause.
     CHECK(fabsf(GetSteadyTime(0.0150f, 1.0f / 60.0f) - 1.0f / 60.0f) < 1.0e-6f && fabsf(GetSteadyTime(0.0350f, 1.0f / 60.0f) - 2.0f / 60.0f) < 1.0e-6f);
     CHECK(GetSteadyTime(0.5f, 1.0f / 60.0f) == 0.5f);
+    // In a browser, images on time leave room for a better one, one late in five asks for less work, and a pause says nothing.
+    float goal = 1.0f / 60.0f, limitOfWork = goal * 0.80f, late = 0.0f;
+    for (int i = 0; i < 300; i++) late = LearnLate(late, goal, goal);
+    CHECK(GetLateWork(late, goal) < limitOfWork * 0.38f && LearnLate(late, 2.0f, goal) == late);
+    for (int i = 0; i < 300; i++) late = LearnLate(late, i % 5 == 0 ? goal * 2.0f : goal, goal);
+    CHECK(GetLateWork(late, goal) > limitOfWork);
 }
 
 static void TestFrameLimits(void) {
@@ -613,13 +764,37 @@ static void TestModels(void) {
     }
 }
 
+// Only the historical edition has two airships. They share the shape, and the flag adds its own.
+static void TestFlagOf1936(void) {
+    int triangles[2];
+    for (int shown = 0; shown < 2; shown++) {
+        ShowFlagOf1936(shown == 1);
+        CHECK(IsFlagOf1936Shown() == (shown == 1 && HasFlagOf1936()));
+        triangles[shown] = CountAircraftTriangles(AIRCRAFT_HINDENBURG);
+        CHECK(triangles[shown] > 10000 && triangles[shown] <= 40000);
+        const KitDef *def = GetKitDef(AIRCRAFT_HINDENBURG);
+        int changed = 0;
+        for (int k = 0; k < def->pieceCount; k++) {
+            const PieceDef *piece = &def->pieces[k];
+            CHECK(IsTitleCase(GetPieceNote(piece)) && IsProse(GetPieceStory(piece)) && strlen(GetPieceStory(piece)) > 60);
+            changed += GetPieceNote(piece) != piece->note && GetPieceStory(piece) != piece->story;
+        }
+        CHECK(changed == (HasFlagOf1936() && shown == 0 ? 1 : 0));
+        static Kit kit;
+        BuildKit(&kit, AIRCRAFT_HINDENBURG);
+        CHECK(kit.triangleCount > triangles[shown] / 2 && kit.triangleCount <= 130000);
+        FreeKit(&kit);
+    }
+    CHECK(HasFlagOf1936() ? triangles[1] > triangles[0] : triangles[1] == triangles[0]);
+}
+
 // Every aircraft comes apart into the pieces of its list, and each one has a story.
 static void TestKits(void) {
     static Kit kit;
     for (int i = 0; i < AIRCRAFT_COUNT; i++) {
         const KitDef *def = GetKitDef((AircraftId)i);
         int before = failures;
-        CHECK(IsTitleCase(def->maker) && IsTitleCase(def->story) && strlen(def->firstFlight) == 4);
+        CHECK(IsTitleCase(def->maker) && IsProse(def->story) && strlen(def->firstFlight) == 4);
         CHECK(def->pieceCount >= 10 && def->pieceCount <= MAX_KIT_PIECES);
         for (int k = 0; k < def->ruleCount; k++) CHECK(def->rules[k].piece >= -1 && def->rules[k].piece < def->pieceCount);
         BuildKit(&kit, (AircraftId)i);
@@ -627,7 +802,7 @@ static void TestKits(void) {
         for (int k = 0; k < def->pieceCount; k++) {
             const PieceDef *piece = &def->pieces[k];
             int halves = 0;
-            CHECK(IsTitleCase(piece->name) && IsTitleCase(piece->note) && IsTitleCase(piece->story) && strlen(piece->story) > 60);
+            CHECK(IsTitleCase(piece->name) && IsTitleCase(piece->note) && IsProse(piece->story) && strlen(piece->story) > 60);
             for (int j = 0; j < k; j++) CHECK(strcmp(def->pieces[j].name, piece->name) != 0);
             for (int j = 0; j < kit.partCount; j++) halves += kit.parts[j].piece == k;
             CHECK(halves == (piece->pair ? 2 : 1));
@@ -746,8 +921,7 @@ static void WatchHands(Hands *hands, const Demo *demo, const Settings *settings)
 // The flight to watch must win without a penalty, whatever the player holds, and
 // the real flight must repeat the rehearsal. The recommended aircraft also wins
 // the gold medal. The others may be too slow for it.
-static void FlyDemo(int index, AircraftId aircraft, InputDevice device, float sensitivity, bool showTimes) {
-    static World world;
+static void FlyDemo(World *world, int index, AircraftId aircraft, InputDevice device, float sensitivity, bool showTimes) {
     static const char *const names[3] = { "keyboard", "gamepad", "touch" };
     const LevelDef *level = GetLevel(index);
     Profile fresh;
@@ -755,17 +929,16 @@ static void FlyDemo(int index, AircraftId aircraft, InputDevice device, float se
     fresh.settings.sensitivity = sensitivity;
     Settings settings = GetDemoSettings(&fresh.settings);
     Flight flight;
-    Mission mission;
+    Mission mission = { .level = level, .levelIndex = index };
     Demo demo;
     const char *name = GetAircraft(aircraft)->name;
-    CHECK(StartMission(&mission, &world, &flight, index, aircraft, true));
-    bool perfect = RehearseDemo(&demo, device, &settings, &mission, &world, &flight, aircraft);
+    bool perfect = RehearseDemo(&demo, device, &settings, &mission, world, &flight, aircraft);
     mission.state = MISSION_RUNNING;
     Hands hands = { .human = true };
     while (mission.state == MISSION_RUNNING && mission.time < 600.0f) {
-        PilotInput pilot = StepDemo(&demo, &settings, &mission, &world, &flight);
+        PilotInput pilot = StepDemo(&demo, &settings, &mission, world, &flight);
         WatchHands(&hands, &demo, &settings);
-        StepMission(&mission, &world, &flight, pilot);
+        StepMission(&mission, world, &flight, pilot);
     }
     if (!hands.human) {
         printf("FAILED %s with %s: no person could repeat the flight with %s\n", level->key, name, names[device]);
@@ -778,19 +951,20 @@ static void FlyDemo(int index, AircraftId aircraft, InputDevice device, float se
     } else if (showTimes) {
         printf("%-19s to watch with %-8s %6.1f s\n", name, names[device], (double)GetMissionTime(&mission));
     }
-    FreeWorld(&world);
 }
 
 static void FlyMission(int index, bool showTimes) {
     static World world;
     const LevelDef *level = GetLevel(index);
+    // Every flight starts like a new try in the game, in the same world. Making it again would take most of the time.
+    Flight flight;
+    Mission mission;
+    CHECK(StartMission(&mission, &world, &flight, index, level->recommended, true));
     for (int id = 0; id < AIRCRAFT_COUNT; id++) {
         if ((level->allowed & ALLOW(id)) == 0U) continue;
         const char *name = GetAircraft((AircraftId)id)->name;
-        Flight flight;
-        Mission mission;
         Autopilot pilot = { 0 };
-        CHECK(StartMission(&mission, &world, &flight, index, (AircraftId)id, true));
+        RestartMission(&mission, &world, &flight, (AircraftId)id, true);
         for (int i = 0; i < mission.taskCount; i++) {
             if (level->tasks[i].type != TASK_LAND || mission.targetObjects[i] >= 0) continue;
             printf("FAILED %s: there is nothing to land on for task %d\n", level->key, i + 1);
@@ -805,12 +979,12 @@ static void FlyMission(int index, bool showTimes) {
             printf("%-16s %6.1f s\n", name, (double)GetMissionTime(&mission));
         }
     }
-    FreeWorld(&world);
     for (int id = 0; id < AIRCRAFT_COUNT; id++) {
         if ((level->allowed & ALLOW(id)) == 0U) continue;
-        for (int device = DEVICE_KEYBOARD; device <= DEVICE_TOUCH; device++) FlyDemo(index, (AircraftId)id, (InputDevice)device, 1.0f, showTimes);
+        for (int device = DEVICE_KEYBOARD; device <= DEVICE_TOUCH; device++) FlyDemo(&world, index, (AircraftId)id, (InputDevice)device, 1.0f, showTimes);
     }
-    FlyDemo(index, level->recommended, DEVICE_KEYBOARD, 1.5f, false);       // Each key turns more, and a tap has the same shortest time.
+    FlyDemo(&world, index, level->recommended, DEVICE_KEYBOARD, 1.5f, false);       // Each key turns more, and a tap has the same shortest time.
+    FreeWorld(&world);
 }
 
 int main(int argc, char **argv) {
@@ -834,6 +1008,8 @@ int main(int argc, char **argv) {
         TestCatalogs();
         TestTexts();
         TestFlight();
+        TestPhysics();
+        TestPerformance();
         TestAirship();
         TestLoads();
         TestDevices();
@@ -850,6 +1026,7 @@ int main(int argc, char **argv) {
         TestWorker();
         TestModels();
         TestKits();
+        TestFlagOf1936();
         printf("units: %d failures\n", failures);
     }
     return failures == 0 ? 0 : 1;

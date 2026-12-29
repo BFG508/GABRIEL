@@ -58,6 +58,7 @@ With `.followPath = true`, X is the distance from the center line of the valley,
 | `timeOfDay` | `TIME_NOON`, `TIME_MORNING`, `TIME_SUNSET`, `TIME_NIGHT`, `TIME_STORM` or `TIME_SNOWFALL` |
 | `weather` | `wind` in m/s, `gusts` in m/s, `turbulence` from 0 to 1, and `visibility` in meters |
 | `startX`, `startHeight`, `startZ`, `startYaw` | Where the flight starts. Without a height, the aircraft waits on the ground |
+| `startSpeed` | Optional, in m/s. The fastest that an aircraft starts in the air, for a route too narrow for the usual speed |
 | `allowed`, `recommended` | One of the groups below, or some `ALLOW(AIRCRAFT_F16)` joined with a vertical bar |
 | `medals` | Gold, silver and bronze times in seconds |
 | `corridor`, `ceiling` | Half the width of the allowed route, and its highest height above the ground |

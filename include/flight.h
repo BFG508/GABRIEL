@@ -45,6 +45,8 @@ typedef struct Flight {
     bool gearDown, flapsDown;
     float elevator, aileron, rudder;   // Surface positions, for the model.
     float rotorAngle;
+    float rotorSpeed;       // Helicopters: 1 = the speed that the governor holds. Without an engine it falls.
+    float trim;             // Angle of attack at which the airplane stays with the stick in the middle.
 
     // Readings.
     float airspeed, verticalSpeed, altitude, heightAboveGround;

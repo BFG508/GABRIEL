@@ -199,7 +199,10 @@ static void GrowGrove(Order *order) {
 }
 
 static void GrowOrders(void) {
-    for (int i = 0; i < orderCount; i++) GrowGrove(&orders[i]);
+    for (int i = 0; i < orderCount; i++) {
+        GrowGrove(&orders[i]);
+        ShareTurn();
+    }
 }
 
 static Grove *GetSlot(int x, int z) { return &groves[((z % SIDE + SIDE) % SIDE) * SIDE + (x % SIDE + SIDE) % SIDE]; }

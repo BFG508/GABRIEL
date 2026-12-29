@@ -7,8 +7,8 @@ set -e
 cd "$(dirname "$0")/.."
 
 fail() { echo "android/build.sh: $1" >&2; exit 1; }
-newest() { ls -d "$1"/* 2>/dev/null | sort -V | tail -n 1; }
-slashes() { echo "$1" | tr '\\' '/'; }
+newest() { find "$1" -mindepth 1 -maxdepth 1 2>/dev/null | sort -V | tail -n 1; }
+slashes() { echo "$1" | sed 's|\\|/|g'; }
 
 # --- Tools ---
 
@@ -22,7 +22,10 @@ TOOLS="$SDK/build-tools/35.0.0"
 [ -d "$TOOLS" ] || TOOLS=$(newest "$SDK/build-tools")
 PLATFORM="$SDK/platforms/android-35/android.jar"
 [ -f "$PLATFORM" ] || fail "Android platform 35 not found. Install it with the SDK manager."
-CLANG=$(ls "$NDK"/toolchains/llvm/prebuilt/*/bin/clang "$NDK"/toolchains/llvm/prebuilt/*/bin/clang.exe 2>/dev/null | head -n 1)
+CLANG=""
+for file in "$NDK"/toolchains/llvm/prebuilt/*/bin/clang "$NDK"/toolchains/llvm/prebuilt/*/bin/clang.exe; do
+    [ -n "$CLANG" ] || [ ! -f "$file" ] || CLANG=$file
+done
 [ -n "$CLANG" ] || fail "clang not found in $NDK."
 if [ -n "$JAVA_HOME" ]; then JAVA="$(slashes "$JAVA_HOME")/bin/"; else JAVA=""; fi
 "${JAVA}java" -version >/dev/null 2>&1 || fail "JDK not found. Set JAVA_HOME."
@@ -39,49 +42,50 @@ rm -rf "$OUT/package" "$OUT/package-historical"
 # --- Native library, for the four kinds of processor at the same time ---
 
 GLUE="$NDK/sources/android/native_app_glue"
-DEFINES="-DPLATFORM_ANDROID -DGRAPHICS_API_OPENGL_ES2 -DSUPPORT_CUSTOM_FRAME_CONTROL -DNDEBUG"
-COMMON="-std=gnu99 -O2 -fPIC -DGAME_VERSION=$VERSION -ffunction-sections -fdata-sections -fvisibility=hidden -fno-strict-aliasing"
-WARNINGS="-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes -Werror"
-
-# raylib, without the two files that native.c and sound.c already include.
-PARTS="rshapes rtextures rtext rmodels utils"
-HEADER=$(ls -t include/*.h levels/*.h | head -n 1)
+compile() {     # flags
+    "$CLANG" --target="$target" -std=gnu99 -O2 -fPIC -DGAME_VERSION="$VERSION" -ffunction-sections -fdata-sections -fvisibility=hidden -fno-strict-aliasing \
+        -DPLATFORM_ANDROID -DGRAPHICS_API_OPENGL_ES2 -DSUPPORT_CUSTOM_FRAME_CONTROL -DNDEBUG "$@"
+}
 
 compile_game() {     # source, object, edition
     # Only what changed is compiled again. A new header compiles everything.
-    [ "$2" -nt "$1" ] && [ "$2" -nt "$HEADER" ] && [ "$2" -nt VERSION ] && [ "$2" -nt android/build.sh ] && return 0
-    "$CLANG" --target=$target $COMMON $DEFINES $WARNINGS -Iinclude -isystem "$RAYLIB" -isystem "$GLUE" $3 -c "$1" -o "$2" || { rm -f "$2"; return 1; }
+    [ -f "$2" ] && [ -z "$(find "$1" include levels VERSION android/build.sh -type f ! -name '*.md' -newer "$2")" ] && return 0
+    compile -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes -Werror \
+        -Iinclude -isystem "$RAYLIB" -isystem "$GLUE" ${3:+"$3"} -c "$1" -o "$2" || { rm -f "$2"; return 1; }
 }
 
-link_library() {     # folder, objects
+link_library() {     # folder, lists of objects
     folder=$1; shift
     # 16 KB pages are needed by the newest phones, and older ones accept them.
-    "$CLANG" --target=$target -shared -s -Wl,--gc-sections -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,libgabriel.so \
+    "$CLANG" --target="$target" -shared -s -Wl,--gc-sections -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,libgabriel.so \
         "$@" -llog -landroid -lEGL -lGLESv2 -lOpenSLES -ldl -lm -o "$folder/libgabriel.so"
 }
 
 build_library() {
     abi=$1; target=$2; dir="$OUT/$abi"
     mkdir -p "$dir/raylib" "$dir/game" "$dir/historical" "$OUT/package/lib/$abi" "$OUT/package-historical/lib/$abi"
-    if [ ! "$dir/raylib/utils.o" -nt android/build.sh ]; then
-        for file in $PARTS; do
-            "$CLANG" --target=$target $COMMON $DEFINES -I"$RAYLIB" -c "$RAYLIB/$file.c" -o "$dir/raylib/$file.o" || return 1
-        done
-    fi
-    objects="" plain="" historical=""      # What the two editions share, and then what each one has.
-    for file in $PARTS; do objects="$objects $dir/raylib/$file.o"; done
+    # What the two editions share, and then what each one has. The linker reads these lists.
+    shared="$dir/shared.txt" plain="$dir/plain.txt" historical="$dir/historical.txt"
+    : > "$shared"; : > "$plain"; : > "$historical"
+    # raylib, without the two files that native.c and sound.c already include.
+    for name in rshapes rtextures rtext rmodels utils; do
+        object="$dir/raylib/$name.o"
+        echo "$object" >> "$shared"
+        [ -f "$object" ] && [ -z "$(find android/build.sh -newer "$object")" ] && continue
+        compile -I"$RAYLIB" -c "$RAYLIB/$name.c" -o "$object" || { rm -f "$object"; return 1; }
+    done
     for file in src/*.c android/*.c; do
         name=$(basename "$file" .c).o
-        compile_game "$file" "$dir/game/$name" "" || return 1
+        compile_game "$file" "$dir/game/$name" || return 1
         if grep -q GABRIEL_HISTORICAL "$file"; then
-            plain="$plain $dir/game/$name"
-            historical="$historical $dir/historical/$name"
+            echo "$dir/game/$name" >> "$plain"
+            echo "$dir/historical/$name" >> "$historical"
             compile_game "$file" "$dir/historical/$name" -DGABRIEL_HISTORICAL || return 1
         else
-            objects="$objects $dir/game/$name"
+            echo "$dir/game/$name" >> "$shared"
         fi
     done
-    link_library "$OUT/package/lib/$abi" $objects $plain && link_library "$OUT/package-historical/lib/$abi" $objects $historical
+    link_library "$OUT/package/lib/$abi" "@$shared" "@$plain" && link_library "$OUT/package-historical/lib/$abi" "@$shared" "@$historical"
 }
 
 build_library arm64-v8a aarch64-linux-android21 &

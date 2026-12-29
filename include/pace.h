@@ -35,6 +35,9 @@ typedef struct Pace {
 } Pace;
 
 void LearnPace(Pace *pace, float work, float interval);
+// A browser does not tell how long the graphics card works, but the images that arrive late do.
+float LearnLate(float late, float interval, float goal);     // The part of the last images that was late, from 0 to 1.
+float GetLateWork(float late, float goal);                   // The seconds of work that this part means.
 float GetPaceDelay(const Pace *pace);       // Seconds to wait after an image appears.
 float GetSteadyTime(float elapsed, float period);
 

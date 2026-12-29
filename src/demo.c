@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "canvas.h"
+#include "worker.h"
 
 #define LONGEST_FLIGHT 600.0f       // Seconds.
 
@@ -144,7 +145,10 @@ bool RehearseDemo(Demo *demo, InputDevice device, const Settings *settings, Miss
         *demo = (Demo){ .device = device, .pilot.style = style };
         ResetTouch();
         // Without waiting for the end of a flight that is already worse than the best one.
-        while (mission->state == MISSION_RUNNING && mission->time < LONGEST_FLIGHT && GetCost(mission) < bestCost) StepMission(mission, world, flight, StepDemo(demo, settings, mission, world, flight));
+        for (int step = 0; mission->state == MISSION_RUNNING && mission->time < LONGEST_FLIGHT && GetCost(mission) < bestCost; step++) {
+            StepMission(mission, world, flight, StepDemo(demo, settings, mission, world, flight));
+            if (step % 32 == 0) ShareTurn();
+        }
         if (mission->state != MISSION_WON) continue;
         bool tidy = mission->penalty <= 0.0f;
         perfect = tidy && GetMedal(mission->level, GetMissionTime(mission)) == 0;

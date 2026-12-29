@@ -1,0 +1,15 @@
+{
+  "name": "GABRIEL",
+  "short_name": "GABRIEL",
+  "description": "A flight game in C and raylib.",
+  "lang": "en",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070e26",
+  "theme_color": "#070e26",
+  "categories": ["games"],
+  "icons": [{ "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

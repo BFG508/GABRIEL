@@ -13,6 +13,7 @@ typedef enum PieceSide { SIDE_FRONT, SIDE_BACK, SIDE_LEVEL } PieceSide;     // A
 // One piece of the list, with its story.
 typedef struct PieceDef {
     const char *name, *note, *story;
+    const char *plainNote, *plainStory;     // The same without the flag of 1936, only for the fins that can wear it.
     Vector3 away;               // Where it goes when the aircraft comes apart, in meters. A pair goes to both sides.
     bool pair;                  // A right half and a left half. Seen alone, only the right one stays.
     PieceSide side;             // From where it shows more.
@@ -44,6 +45,8 @@ typedef struct KitDef {
 } KitDef;
 
 const KitDef *GetKitDef(AircraftId id);
+const char *GetPieceNote(const PieceDef *piece);
+const char *GetPieceStory(const PieceDef *piece);
 
 // What moves as one: a piece, or a half of it.
 typedef struct KitPart {

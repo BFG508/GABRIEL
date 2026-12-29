@@ -4,6 +4,6 @@
     .map = MAP_VALLEY, .timeOfDay = TIME_SUNSET, .engineFailure = true,
     .startX = 900.0f, .startHeight = 750.0f, .startZ = 5200.0f,
     .allowed = ALLOW_LIGHT, .recommended = AIRCRAFT_CESSNA,
-    .medals = { 145.0f, 165.0f, 200.0f },
+    .medals = { 160.0f, 180.0f, 220.0f },
     .tasks = { LAND(0.0f, 0.0f) },
 },

@@ -5,7 +5,7 @@
     .weather = { .wind = { 3.0f, 0.0f, 2.0f }, .gusts = 2.0f, .turbulence = 0.1f },
     .startX = 0.0f, .startZ = 9630.0f,
     .allowed = ALLOW_FIGHTERS, .recommended = AIRCRAFT_TYPHOON,
-    .medals = { 350.0f, 460.0f, 660.0f },
+    .medals = { 335.0f, 440.0f, 630.0f },
     .objects = { { .type = OBJECT_CARRIER, .x = 0.0f, .z = 9500.0f, .motion = MOTION_STRAIGHT, .speed = 6.0f } },
     .tasks = {
         RING(0.0f, 220.0f, 7000.0f, 80.0f, 0.0f), CLIMB(1500.0f, 6000.0f, -4000.0f), SPEED(1500.0f, -9000.0f, 334.0f),

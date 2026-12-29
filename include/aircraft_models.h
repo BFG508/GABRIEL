@@ -54,6 +54,10 @@ void DrawAircraftGlass(AircraftId id, const AircraftPose *pose, void (*render)(M
 // The inside view: panel, frame and pillars around the pilot's eyes.
 // The needles show live readings.
 void DrawCockpitModel(const Flight *flight, Matrix transform, void (*render)(Mesh mesh, Matrix transform));
+// The Hindenburg of the historical edition, with the flag of 1936 on its fins or without it.
+bool HasFlagOf1936(void);           // False in the usual edition.
+void ShowFlagOf1936(bool shown);
+bool IsFlagOf1936Shown(void);
 AircraftPose GetFlightPose(const Flight *flight);
 int CountAircraftTriangles(AircraftId id);
 // Builds one aircraft again, whole and at rest, and says what each triangle is.

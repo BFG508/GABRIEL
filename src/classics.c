@@ -356,15 +356,29 @@ static Paint PaintAirship(Vector3 p, float angle) {
     return (Paint){ sinf(angle) > 0.82f ? (Color){ 146, 149, 153, 255 } : dope, 0.45f, 0.0f };
 }
 
+static Paint PaintPlainFin(Vector3 p, float angle) {
+    (void)p;
+    (void)angle;
+    return (Paint){ dope, 0.45f, 0.0f };
+}
+
+static bool flagShown = true;       // What the player wants, in the edition that has the flag.
+
+void ShowFlagOf1936(bool shown) { flagShown = shown; }
+
 // There are two editions of the game. The historical one has the flag that the
 // German state of 1936 made every aircraft wear, and the story of the tail in
-// the hangar tells it. The usual one leaves the fins without a flag, because
-// some countries and stores do not accept its symbol.
+// the hangar tells it. The settings of that edition can take it off. The usual
+// one leaves the fins without a flag, because some countries and stores do not
+// accept its symbol, so nothing of it is even compiled there.
 #if defined(GABRIEL_HISTORICAL)
+bool HasFlagOf1936(void) { return true; }
+bool IsFlagOf1936Shown(void) { return flagShown; }
+
 #define EMBLEM_Z 90.0f
 #define EMBLEM_Y 15.2f
 
-static Paint PaintAirshipFin(Vector3 p, float angle) {
+static Paint PaintFlagFin(Vector3 p, float angle) {
     (void)angle;
     float y = fabsf(p.y), dy = y - EMBLEM_Y, dz = p.z - EMBLEM_Z;
     if (dy * dy + dz * dz < 3.55f * 3.55f) return Matte(ivory);
@@ -383,11 +397,11 @@ static void AddFinLine(const Wing *fin, float face, Vector2 from, Vector2 to, fl
 }
 
 // Every side shows it with the same turn.
-static void AddFinEmblem(const Wing *fin, float face, float up) {
+static void AddFinFlag(const Wing *fin, float up) {
     const float arm = 2.15f, width = 0.86f;
     SetPaint(&body, ink, 0.3f);
-    for (int i = 0; i < 4; i++) {
-        float a = (45.0f + 90.0f * (float)i) * DEG2RAD;
+    for (int i = 0; i < 8; i++) {
+        float face = i < 4 ? -1.0f : 1.0f, a = (45.0f + 90.0f * (float)i) * DEG2RAD;
         Vector2 out = { cosf(a), sinf(a) }, turn = { out.y, -out.x };       // Clockwise for whoever looks at it.
         Vector2 end = Vector2Scale(out, arm), hook = Vector2Add(end, Vector2Scale(turn, arm));
         Vector2 start = Vector2Subtract(end, Vector2Scale(turn, width * 0.5f));
@@ -397,15 +411,16 @@ static void AddFinEmblem(const Wing *fin, float face, float up) {
         #undef ON_FIN
     }
 }
+
+static PaintFunction GetFinPaint(bool flag) { return flag ? PaintFlagFin : PaintPlainFin; }
 #else
-static Paint PaintAirshipFin(Vector3 p, float angle) {
-    (void)p;
-    (void)angle;
-    return (Paint){ dope, 0.45f, 0.0f };
-}
+bool HasFlagOf1936(void) { return false; }
+bool IsFlagOf1936Shown(void) { return flagShown && HasFlagOf1936(); }
+static void AddFinFlag(const Wing *fin, float up) { (void)fin; (void)up; }
+static PaintFunction GetFinPaint(bool flag) { (void)flag; return PaintPlainFin; }
 #endif
 
-void BuildHindenburg(AircraftModel *model) {
+void BuildHindenburg(AircraftModel *model, bool flag) {
     static const Section hull[] = {
         { -122.4f, 0.0f, 0.5f, 0.5f, 0.5f, 2.0f }, { -121.4f, 0.0f, 2.9f, 2.9f, 2.9f, 2.0f }, { -118.0f, 0.0f, 6.4f, 6.4f, 6.4f, 2.0f }, { -111.0f, 0.0f, 10.6f, 10.6f, 10.6f, 2.0f }, { -100.0f, 0.0f, 14.6f, 14.6f, 14.6f, 2.0f },
         { -86.0f, 0.0f, 17.6f, 17.6f, 17.6f, 2.0f }, { -68.0f, 0.0f, 19.6f, 19.6f, 19.6f, 2.0f }, { -44.0f, 0.0f, 20.5f, 20.5f, 20.5f, 2.0f }, { -10.0f, 0.0f, 20.6f, 20.6f, 20.6f, 2.0f }, { 20.0f, 0.0f, 19.9f, 19.9f, 19.9f, 2.0f },
@@ -522,12 +537,11 @@ void BuildHindenburg(AircraftModel *model) {
         // Above and below: the upper fin and the lower one.
         float up = side == 0 ? 1.0f : -1.0f;
         Wing fin = { { 0.0f, up * 7.0f, 66.0f }, { 0.0f, up * 21.6f, 84.0f }, 38.0f, 19.0f, 0.075f, { 1, 0, 0 }, 0.03f, 0.80f };
-        AddPaintedWing(&body, &fin, 0.80f, 34, PaintAirshipFin);
-        AddPaintedSurface(model, &fin, 0.18f, 0.96f, 0.80f, PART_RUDDER, up * 18.0f, PaintAirshipFin);
+        PaintFunction paint = GetFinPaint(flag);
+        AddPaintedWing(&body, &fin, 0.80f, 34, paint);
+        AddPaintedSurface(model, &fin, 0.18f, 0.96f, 0.80f, PART_RUDDER, up * 18.0f, paint);
         surfaceLines = (SurfaceLines){ 0 };
-#if defined(GABRIEL_HISTORICAL)
-        for (int face = -1; face <= 1; face += 2) AddFinEmblem(&fin, (float)face, up);
-#endif
+        if (flag) AddFinFlag(&fin, up);
     }
     // Olive cloth covers the seams of the keel, where the crew walks from end to end.
     SetPaint(&body, dopeDark, 0.35f);

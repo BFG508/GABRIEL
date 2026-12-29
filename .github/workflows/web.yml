@@ -1,0 +1,55 @@
+# Builds the game for browsers and publishes it on GitHub Pages:
+# https://bfg508.github.io/GABRIEL/
+#
+# It needs one setting on GitHub, only once: Settings > Pages > Source > GitHub Actions.
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "brand/screenshots/**", "brand/proposals/**", ".github/assets/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make deps
+      - run: make web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gabriel-test-build-web
+          path: dist/*.html
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/web/site
+
+  # Only this job can publish, and it runs no code from the repository.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

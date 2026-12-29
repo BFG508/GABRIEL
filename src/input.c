@@ -157,6 +157,11 @@ static bool AnyKeyUse(void) {
 }
 
 void UpdateInput(float dt) {
+#if defined(PLATFORM_WEB)
+    static bool started;            // Only the browser knows whether this is a phone.
+    if (!started && IsPhone()) device = flightDevice = DEVICE_TOUCH;
+    started = true;
+#endif
     bool wasConnected = gamepad >= 0;
     gamepad = -1;
     for (int i = MAX_GAMEPADS - 1; i >= 0; i--) {

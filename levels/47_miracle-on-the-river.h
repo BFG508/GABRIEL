@@ -4,6 +4,6 @@
     .map = MAP_VALLEY, .timeOfDay = TIME_MORNING, .engineFailure = true, .ditching = true,
     .startX = -900.0f, .startHeight = 380.0f, .startZ = 5400.0f,
     .allowed = ALLOW(AIRCRAFT_A320), .recommended = AIRCRAFT_A320,
-    .medals = { 91.0f, 120.0f, 175.0f },
+    .medals = { 65.0f, 86.0f, 125.0f },
     .tasks = { DITCH(-1000.0f, 400.0f, 0.0f) },
 },

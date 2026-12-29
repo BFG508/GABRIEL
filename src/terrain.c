@@ -7,6 +7,7 @@
 #include "fastmesh.h"
 #include "rlgl.h"
 #include "shaders.h"
+#include "worker.h"
 
 #define CHUNK_CELLS 32
 #define CHUNKS (TERRAIN_CELLS / CHUNK_CELLS)
@@ -247,6 +248,7 @@ void PlanTerrain(const World *world, Vector3 sunDirection) {
     if (info == NULL) return;
     for (int j = 0; j < GRID; j++) {
         for (int i = 0; i < GRID; i++) info[j * GRID + i] = DescribeVertex(world, i, j, sunDirection);
+        ShareTurn();
     }
     for (int cz = 0; cz < CHUNKS; cz++) {
         for (int cx = 0; cx < CHUNKS; cx++) {
@@ -265,6 +267,7 @@ void PlanTerrain(const World *world, Vector3 sunDirection) {
             chunk->radius = sqrtf(2.0f * half * half + (high - low) * (high - low) * 0.25f);
             chunk->top = high;
             for (int level = 0; level < LEVELS_OF_DETAIL; level++) chunk->points[level] = BuildChunk(world, info, originX, originZ, level);
+            ShareTurn();
         }
     }
     free(info);

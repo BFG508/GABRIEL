@@ -16,7 +16,7 @@ report() {      # title, findings
 files() { git ls-files --cached --others --exclude-standard --deduplicate -- "$@" ':(exclude)vendor'; }
 
 report "Built or private files are in the repository" \
-  "$(files dist build third_party android/signing .vscode .idea .agents .codex .gemini .cursor .claude '*.exe' '*.x86_64' '*.aarch64' '*.apk' '*.o' '*.a' '*.jks' '*.keystore' '*.pem' '*.key' '.env*')"
+  "$(files dist build third_party android/signing .vscode .idea .agents .codex .gemini .cursor .claude '*.exe' '*.x86_64' '*.aarch64' '*.apk' '*.dmg' '*.app/*' '*.wasm' '*.o' '*.a' '*.jks' '*.keystore' '*.pem' '*.key' '.env*')"
 
 report "The code makes every model, sound and letter: no external assets" \
   "$(files '*.obj' '*.glb' '*.gltf' '*.fbx' '*.blend' '*.iqm' '*.wav' '*.mp3' '*.ogg' '*.flac' '*.ttf' '*.otf' '*.hdr')"
@@ -43,7 +43,7 @@ while read -r name; do
   [ "$name" = "$(printf '%02d' "$place")_$key.h" ] || report "A mission file does not match its place or its key" "$name is number $place, with the key $key"
 done < <(sed -n 's/^#include "\(.*\)"$/\1/p' levels/all.h)
 
-for name in .github/assets/social-preview.png brand/logo.svg LICENSE licenses/raylib.txt; do
+for name in .github/assets/social-preview.png brand/logo.svg LICENSE licenses/raylib.txt licenses/emscripten.txt; do
   [ -s "$name" ] || report "A file is missing" "$name"
 done
 

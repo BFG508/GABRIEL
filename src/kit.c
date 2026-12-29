@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "worker.h"
+
 static float GetDistance(float value, float low, float high) { return value < low ? low - value : value > high ? value - high : 0.0f; }
 
 static int SortTriangle(const KitDef *def, unsigned char kind, Vector3 at) {
@@ -177,6 +179,9 @@ static void Include(BoundingBox *box, Vector3 point) {
     box->max = Vector3Max(box->max, point);
 }
 
+const char *GetPieceNote(const PieceDef *piece) { return piece->plainNote != NULL && !IsFlagOf1936Shown() ? piece->plainNote : piece->note; }
+const char *GetPieceStory(const PieceDef *piece) { return piece->plainStory != NULL && !IsFlagOf1936Shown() ? piece->plainStory : piece->story; }
+
 void BuildKit(Kit *kit, AircraftId id) {
     static MeshBuilder pieces[MAX_KIT_PIECES], half;
     static ShapeLog log;
@@ -184,7 +189,11 @@ void BuildKit(Kit *kit, AircraftId id) {
     const KitDef *def = GetKitDef(id);
     *kit = (Kit){ .id = id };
     CollectAircraft(id, &all, &log, kit->wheels);
-    for (int i = 0; i < def->cutCount; i++) CutHulls(&all, def->cuts[i]);
+    ShareTurn();
+    for (int i = 0; i < def->cutCount; i++) {
+        CutHulls(&all, def->cuts[i]);
+        ShareTurn();
+    }
     for (int i = 0; i < def->pieceCount; i++) ResetBuilder(&pieces[i]);
     int triangles = all.count / 3;
     Vector3 middle = { 0 };                 // Of the box, tube or disc that comes now: it never breaks in two.
@@ -204,6 +213,7 @@ void BuildKit(Kit *kit, AircraftId id) {
         if (all.kinds[t] == SHAPE_CREW || all.kinds[t] == SHAPE_SEAT || all.kinds[t] == SHAPE_HIDDEN) continue;     // Better seats come later.
         int piece = SortTriangle(def, all.kinds[t], middle);
         if (piece >= 0) CopyTriangle(&pieces[piece], &all, t);
+        if (t % 1024 == 0) ShareTurn();
     }
     static const unsigned char movable[] = { SHAPE_AILERON, SHAPE_FLAP, SHAPE_ELEVATOR, SHAPE_RUDDER };
     for (int i = 0; i < COUNT_OF(movable); i++) for (int side = -1; side <= 1; side += 2) AddHinges(def, pieces, &all, movable[i], (float)side);
@@ -221,6 +231,7 @@ void BuildKit(Kit *kit, AircraftId id) {
             FinishPart(kit, &pieces[i], i, 0.0f);
         }
         FreeBuilder(&pieces[i]);
+        ShareTurn();
     }
     FreeBuilder(&half);
     kit->whole = kit->apart = (BoundingBox){ { 1.0e6f, 1.0e6f, 1.0e6f }, { -1.0e6f, -1.0e6f, -1.0e6f } };

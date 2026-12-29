@@ -1,5 +1,8 @@
 #include "worker.h"
 
+// A web page has its own version of this file in web/worker.c.
+#if !defined(PLATFORM_WEB)
+
 #include <pthread.h>
 #include <stddef.h>
 
@@ -24,7 +27,11 @@ void StartWork(void (*job)(void)) {
     FinishWork();
     currentJob = job;
     SetDone(false);
-    running = pthread_create(&thread, NULL, RunJob, NULL) == 0;
+    pthread_attr_t options;
+    pthread_attr_init(&options);
+    pthread_attr_setstacksize(&options, 4U << 20);      // macOS would give it only half a megabyte.
+    running = pthread_create(&thread, &options, RunJob, NULL) == 0;
+    pthread_attr_destroy(&options);
     if (!running) RunJob(NULL);     // Slower, but it works.
 }
 
@@ -39,3 +46,10 @@ void FinishWork(void) {
     if (running) pthread_join(thread, NULL);
     running = false;
 }
+
+void HelpWork(float seconds) { (void)seconds; }
+void ShareTurn(void) {}
+
+#else
+typedef int WorkerIsWeb;            // ISO C does not allow empty files.
+#endif

@@ -10,33 +10,33 @@ enum { FOKKER_FUSELAGE, FOKKER_PROPELLER, FOKKER_COWLING, FOKKER_ENGINE, FOKKER_
 
 static const PieceDef fokkerPieces[FOKKER_COUNT] = {
     [FOKKER_FUSELAGE] = { .name = "Fuselage", .note = "Cloth Over Steel Tubes",
-        .story = "Fokker Welded Thin Tubes Together When Its Rivals Still Used Wood and Wires. It Was Light, Cheap and Quick to Repair. Manfred Von Richthofen Painted His Aircraft Red So That Both Friends and Enemies Would Know Him." },
+        .story = "Fokker welded thin tubes together when its rivals still used wood and wires. It was light, cheap and quick to repair. Manfred von Richthofen painted his aircraft red so that both friends and enemies would know him." },
     [FOKKER_PROPELLER] = { .name = "Propeller", .note = "Layers of Wood", .away = { 0, 0, -1.7f }, .turns = 3.0f,
-        .story = "It Is Glued From Many Layers of Walnut and Ash and Carved by Hand. It Turns Together With the Whole Engine, About 1,200 Times Per Minute." },
+        .story = "It is glued from many layers of walnut and ash and carved by hand. It turns together with the whole engine, about 1,200 times per minute." },
     [FOKKER_COWLING] = { .name = "Cowling", .note = "It Also Catches the Oil", .side = SIDE_BACK, .away = { 0, 0.5f, -1.2f },
-        .story = "The Two Holes Let the Air Reach the Cylinders. Without This Ring, the Oil That the Engine Throws Would Cover the Face of the Pilot. A Part of It Always Got There Anyway." },
+        .story = "The two holes let the air reach the cylinders. Without this ring, the oil that the engine throws would cover the face of the pilot. A part of it always got there anyway." },
     [FOKKER_ENGINE] = { .name = "Rotary Engine", .note = "Oberursel Ur.II, 110 hp", .metal = true, .away = { 0, 0, -0.75f },
-        .story = "The Shaft Is Bolted to the Aircraft and the Nine Cylinders Spin Around It, So They Cool Themselves. That Mass Turns Like a Top and Helps the Aircraft to Turn Right Very Quickly, and Very Slowly to the Left." },
+        .story = "The shaft is bolted to the aircraft and the nine cylinders spin around it, so they cool themselves. That mass turns like a top and helps the aircraft to turn right very quickly, and very slowly to the left." },
     [FOKKER_TOP] = { .name = "Upper Wing", .note = "7.19 Meters", .away = { 0, 1.7f, -0.2f },
-        .story = "At the End of 1917 Some of Them Broke in Flight and Two Pilots of the Same Unit Died in Two Days. The Glue Had Suffered From the Damp. Fokker Had to Change Them All, and the Aircraft Lost Three Months." },
+        .story = "At the end of 1917 some of them broke in flight and two pilots of the same unit died in two days. The glue had suffered from the damp. Fokker had to change them all, and the aircraft lost three months." },
     [FOKKER_AILERONS] = { .name = "Ailerons", .note = "Only on the Upper Wing", .away = { 0.9f, 1.9f, 0.7f }, .pair = true,
-        .story = "They Are Wider at the Tips, Where a Part of Them Goes in Front of the Hinge. The Wind Pushes on It and Helps the Pilot, Who Had No Other Help Than the Arms." },
+        .story = "They are wider at the tips, where a part of them goes in front of the hinge. The wind pushes on it and helps the pilot, who had no other help than the arms." },
     [FOKKER_GUNS] = { .name = "Machine Guns", .note = "Two LMG 08/15", .metal = true, .away = { 0, 1.0f, -0.3f },
-        .story = "They Fire Between the Blades of the Propeller. A Cam on the Engine Stops Them Each Time That a Blade Passes in Front. Fokker Had Introduced This System in 1915, and for Months Nobody Could Answer It." },
+        .story = "They fire between the blades of the propeller. A cam on the engine stops them each time that a blade passes in front. Fokker had introduced this system in 1915, and for months nobody could answer it." },
     [FOKKER_MIDDLE] = { .name = "Middle Wings", .note = "They Hide the View Below", .away = { 1.5f, 0.3f, 0 }, .pair = true,
-        .story = "The Idea of the Three Wings Came From the British Sopwith Triplane, Which Surprised Everybody in 1917. Three Short Wings Lift as Much as Two Long Ones, and an Aircraft With Short Wings Turns Better." },
+        .story = "The idea of the three wings came from the British Sopwith Triplane, which surprised everybody in 1917. Three short wings lift as much as two long ones, and an aircraft with short wings turns better." },
     [FOKKER_LOWER] = { .name = "Lower Wings", .note = "One Hollow Beam Inside Each", .away = { 1.5f, -0.3f, 0 }, .pair = true,
-        .story = "The Beam Is a Wooden Box So Strong That the Wings Need No Wires. The First Prototype Did Not Even Have the Struts, but the Wings Shook in the Air and Made the Pilots Nervous." },
+        .story = "The beam is a wooden box so strong that the wings need no wires. The first prototype did not even have the struts, but the wings shook in the air and made the pilots nervous." },
     [FOKKER_RUDDER] = { .name = "Rudder", .note = "There Is No Fin", .away = { 0, 0.5f, 1.4f },
-        .story = "The Whole Surface Turns, So the Nose Points Where the Pilot Wants in an Instant. The Price Is an Aircraft That Never Flies Straight Alone. It Needed the Hands and the Feet All the Time." },
+        .story = "The whole surface turns, so the nose points where the pilot wants in an instant. The price is an aircraft that never flies straight alone. It needed the hands and the feet all the time." },
     [FOKKER_TAILPLANE] = { .name = "Tailplane", .note = "It Pushes the Nose Up", .away = { 0, 0.1f, 1.0f }, .pair = false,
-        .story = "The Aircraft Always Wanted to Climb, and the Pilot Had to Push the Stick Forward Even in Level Flight. It Was Tiring, but It Took It to 1,000 Meters in Less Than Three Minutes." },
+        .story = "The aircraft always wanted to climb, and the pilot had to push the stick forward even in level flight. It was tiring, but it took it to 1,000 meters in less than three minutes." },
     [FOKKER_GEAR] = { .name = "Undercarriage", .note = "With a Fourth Small Wing", .side = SIDE_LEVEL, .away = { 0, -1.1f, -0.1f },
-        .story = "The Board Around the Axle Has the Shape of a Wing and Lifts Almost the Weight of the Wheels. Bands of Rubber Work as Springs. The Hoops Below the Lower Wings Protect the Tips When It Leans on the Grass." },
+        .story = "The board around the axle has the shape of a wing and lifts almost the weight of the wheels. Bands of rubber work as springs. The hoops below the lower wings protect the tips when it leans on the grass." },
     [FOKKER_TANK] = { .name = "Fuel Tank", .note = "72 Liters, for 90 Minutes", .metal = true, .away = { 0, 1.5f, 0.5f },
-        .story = "It Stands Between the Guns and the Knees of the Pilot. One Part Holds the Gasoline and the Other Holds Castor Oil, Which the Engine Burns Too. Its Smell and Its Effects on the Stomach Were Famous." },
+        .story = "It stands between the guns and the knees of the pilot. One part holds the gasoline and the other holds castor oil, which the engine burns too. Its smell and its effects on the stomach were famous." },
     [FOKKER_SEAT] = { .name = "Seat", .note = "A Bucket Without a Parachute", .away = { 0, 1.4f, 1.0f },
-        .story = "German Pilots Only Received Parachutes in the Last Months of the War. Richthofen Won 80 Fights, 19 of Them in a Triplane, and Died in One on 21 April 1918, From a Single Bullet. He Was 25 Years Old." },
+        .story = "German pilots only received parachutes in the last months of the war. Richthofen won 80 fights, 19 of them in a triplane, and died in one on 21 April 1918, from a single bullet. He was 25 years old." },
 };
 
 static const KitRule fokkerRules[] = {
@@ -60,7 +60,7 @@ static void AddFokkerMachines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef fokkerKit = { .maker = "Fokker, Germany", .firstFlight = "1917",
-    .story = "Only 320 Were Built, and No Original One Is Left. It Was Slower Than Its Enemies, but It Climbed Like an Elevator and Turned Inside Anything. The Names of Its Pilots, Above All the Red Baron, Made It the Most Famous Fighter of That War.",
+    .story = "Only 320 were built, and no original one is left. It was slower than its enemies, but it climbed like an elevator and turned inside anything. The names of its pilots, above all the Red Baron, made it the most famous fighter of that war.",
     .pieces = fokkerPieces, .pieceCount = FOKKER_COUNT, .rules = fokkerRules, .ruleCount = COUNT_OF(fokkerRules), .cuts = { 0 }, .cutCount = 0, .frameGap = 0.52f, .openFrom = -0.9f, .openTo = 1.1f, .lining = { 122, 128, 122, 255 }, .addMachines = AddFokkerMachines };
 
 // --- Mil Mi-26 -------------------------------------------------------------
@@ -69,33 +69,33 @@ enum { MI26_CABIN, MI26_ROTOR, MI26_COCKPIT, MI26_FAN, MI26_COVERS, MI26_ENGINES
 
 static const PieceDef mi26Pieces[MI26_COUNT] = {
     [MI26_CABIN] = { .name = "Cargo Cabin", .note = "12 Meters Long and 3 Meters Tall",
-        .story = "It Is About as Large as the One of a Hercules, a Transport Aircraft With Four Engines. It Takes 80 Soldiers, 60 Stretchers or a Truck, Up to 20 Tonnes. One Flew With 124 People Who Escaped From a War." },
+        .story = "It is about as large as the one of a Hercules, a transport aircraft with four engines. It takes 80 soldiers, 60 stretchers or a truck, up to 20 tonnes. One flew with 124 people who escaped from a war." },
     [MI26_ROTOR] = { .name = "Main Rotor", .note = "Eight Blades, 32 Meters", .away = { 0, 6.5f, 0 }, .turns = 1.0f,
-        .story = "Before It, Nobody Had Made a Rotor With Eight Blades Work. The Hub Is Titanium. Its Circle Covers More Ground Than Three Tennis Courts, and It Turns Only 132 Times Per Minute, Because the Tips Must Stay Below the Speed of Sound." },
+        .story = "Before it, nobody had made a rotor with eight blades work. The hub is titanium. Its circle covers more ground than three tennis courts, and it turns only 132 times per minute, because the tips must stay below the speed of sound." },
     [MI26_COCKPIT] = { .name = "Cockpit Section", .note = "Windows Down to the Knees", .side = SIDE_BACK, .away = { 0, 0, -4.8f },
-        .story = "Below the Hull There Are Mirrors and Cameras, and a Station at the Back From Where a Third Pilot Can Fly While Looking at the Load. That Way 20 Tonnes Come Down on a Small Mark." },
+        .story = "Below the hull there are mirrors and cameras, and a station at the back from where a third pilot can fly while looking at the load. That way 20 tonnes come down on a small mark." },
     [MI26_FAN] = { .name = "Cooling Fan", .note = "It Cools the Oil", .metal = true, .away = { 0, 3.4f, -4.2f },
-        .story = "The Gearbox Moves So Much Power That Its Friction Alone Would Heat Several Houses. This Fan Sends Air Through the Radiators of the Oil and Also Through the Filters of the Engines." },
+        .story = "The gearbox moves so much power that its friction alone would heat several houses. This fan sends air through the radiators of the oil and also through the filters of the engines." },
     [MI26_COVERS] = { .name = "Engine Covers", .note = "Their Doors Are Also Stairs", .away = { 0, 2.6f, 1.6f },
-        .story = "The Doors Fold Down and Hold Several Mechanics, So Nobody Needs a Crane in the Taiga. Along the Roof There Is Even a Corridor Inside, and They Can Reach the Tail Walking Through It." },
+        .story = "The doors fold down and hold several mechanics, so nobody needs a crane in the taiga. Along the roof there is even a corridor inside, and they can reach the tail walking through it." },
     [MI26_ENGINES] = { .name = "Engines", .note = "Two D-136, 8,500 kW Each", .metal = true, .away = { 3.4f, 3.4f, -2.2f }, .pair = true,
-        .story = "They Are the Most Powerful Engines on Any Helicopter, and They Come From the Core of an Aircraft Engine of Ukraine. If One Stops, the Other One Gives More, and the Mi-26 Can Go on With Its Load." },
+        .story = "They are the most powerful engines on any helicopter, and they come from the core of an aircraft engine of Ukraine. If one stops, the other one gives more, and the Mi-26 can go on with its load." },
     [MI26_TAIL_ROTOR] = { .name = "Tail Rotor", .note = "Five Blades, 7.6 Meters", .away = { 4.0f, 0, 0 }, .turns = 2.0f,
-        .story = "It Is as Large as the Main Rotor of Some Small Helicopters. Without It, the Body Would Spin in the Opposite Direction to the Blades. It Uses a Tenth of All the Power Only to Push to One Side." },
+        .story = "It is as large as the main rotor of some small helicopters. Without it, the body would spin in the opposite direction to the blades. It uses a tenth of all the power only to push to one side." },
     [MI26_FIN] = { .name = "Fin", .note = "One Side Is Rounder", .away = { 0, 2.2f, 4.2f },
-        .story = "It Has the Shape of a Wing That Stands Up, and It Pulls to One Side When the Helicopter Flies Fast. The Tail Rotor Can Then Rest and Leaves More Power for the Main One." },
+        .story = "It has the shape of a wing that stands up, and it pulls to one side when the helicopter flies fast. The tail rotor can then rest and leaves more power for the main one." },
     [MI26_STABILIZER] = { .name = "Stabilizer", .note = "It Levels the Body", .away = { 2.2f, 0.4f, 2.8f }, .pair = true,
-        .story = "In Cruise It Pushes the Tail Down a Little, and the Cabin Stays Level Even When the Nose Wants to Drop. The Mechanics Set Its Angle on the Ground, and It Does Not Move in Flight." },
+        .story = "In cruise it pushes the tail down a little, and the cabin stays level even when the nose wants to drop. The mechanics set its angle on the ground, and it does not move in flight." },
     [MI26_BOOM] = { .name = "Tail Boom", .note = "With a Shaft on Its Back", .away = { 0, 0, 3.4f },
-        .story = "A Shaft of More Than 15 Meters Takes the Power to the Tail. It Is Made of Short Pieces With Flexible Joints, Because in Flight the Boom Bends and a Single Bar Would Break." },
+        .story = "A shaft of more than 15 meters takes the power to the tail. It is made of short pieces with flexible joints, because in flight the boom bends and a single bar would break." },
     [MI26_GEAR] = { .name = "Landing Gear", .note = "It Can Change Its Height", .side = SIDE_LEVEL, .metal = true, .away = { 0, -3.4f, 0 },
-        .story = "The Pilots Can Lower the Tail to Load a Truck, or Raise the Body to Leave a Box Below. The Legs Also Weigh the Helicopter, and a Dial Shows Whether It Is Too Heavy to Take Off." },
+        .story = "The pilots can lower the tail to load a truck, or raise the body to leave a box below. The legs also weigh the helicopter, and a dial shows whether it is too heavy to take off." },
     [MI26_SEATS] = { .name = "Crew Seats", .note = "For Five People", .away = { 0, 4.4f, -3.0f },
-        .story = "Two Pilots, a Navigator, a Flight Engineer and a Loadmaster Share the Front. For the Long Trips of Siberia There Is Another Cabin Behind Them, With Four Seats, a Stove and a Toilet." },
+        .story = "Two pilots, a navigator, a flight engineer and a loadmaster share the front. For the long trips of Siberia there is another cabin behind them, with four seats, a stove and a toilet." },
     [MI26_TRUCK] = { .name = "Truck", .note = "One of Its Usual Loads", .away = { 0, 0, 14.5f },
-        .story = "It Drives in Through the Doors at the Back. A Mi-26 Has Carried Excavators to a Dam After an Earthquake, Other Helicopters That Could Not Fly, and a Mammoth Inside a Block of Frozen Earth of 23 Tonnes." },
+        .story = "It drives in through the doors at the back. A Mi-26 has carried excavators to a dam after an earthquake, other helicopters that could not fly, and a mammoth inside a block of frozen earth of 23 tonnes." },
     [MI26_GEARBOX] = { .name = "Main Gearbox", .note = "3.6 Tonnes of Gears", .away = { 0, 4.4f, 1.8f },
-        .story = "The Engines Turn 8,300 Times Per Minute and the Rotor 132. Nobody Dared to Make a Gearbox for So Much Power, So the Mil Factory Did It by Itself, and Shared the Force Among Many Small Wheels." },
+        .story = "The engines turn 8,300 times per minute and the rotor 132. Nobody dared to make a gearbox for so much power, so the Mil factory did it by itself, and shared the force among many small wheels." },
 };
 
 static const KitRule mi26Rules[] = {
@@ -133,7 +133,7 @@ static void AddMi26Machines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef mi26Kit = { .maker = "Mil, Soviet Union", .firstFlight = "1977",
-    .story = "No Helicopter in Series Is Larger or Lifts More. In 1982 One Took Off With a Total Weight of 56 Tonnes and Climbed to 2,000 Meters. In 1986 Several of Them Flew Over the Reactor of Chernobyl, With Lead Plates Below the Seats of the Crew.",
+    .story = "No helicopter in series is larger or lifts more. In 1982 one took off with a total weight of 56 tonnes and climbed to 2,000 meters. In 1986 several of them flew over the reactor of Chernobyl, with lead plates below the seats of the crew.",
     .pieces = mi26Pieces, .pieceCount = MI26_COUNT, .rules = mi26Rules, .ruleCount = COUNT_OF(mi26Rules), .cuts = { -9.7f, 6.4f }, .cutCount = 2, .frameGap = 1.35f, .openFrom = -99.0f, .openTo = -98.0f, .lining = { 122, 146, 122, 255 }, .addMachines = AddMi26Machines };
 
 // --- LZ 129 Hindenburg -----------------------------------------------------
@@ -142,36 +142,38 @@ enum { AIRSHIP_SKIN, AIRSHIP_BOW, AIRSHIP_CELLS, AIRSHIP_GONDOLA, AIRSHIP_CARS, 
 
 static const PieceDef airshipPieces[AIRSHIP_COUNT] = {
     [AIRSHIP_SKIN] = { .name = "Skin and Rings", .note = "Cotton With Aluminum Powder",
-        .story = "At 245 Meters, Nothing That Flies Has Ever Been Longer. The Cloth Is Painted Four Times, and the Aluminum in the Paint Sends the Heat of the Sun Away. Inside, Rings of Light Metal With Steel Wires Hold the Shape." },
+        .story = "At 245 meters, nothing that flies has ever been longer. The cloth is painted four times, and the aluminum in the paint sends the heat of the sun away. Inside, rings of light metal with steel wires hold the shape." },
     [AIRSHIP_BOW] = { .name = "Bow", .note = "The Cone That Joins the Mast", .side = SIDE_BACK, .away = { 0, 0, -45.0f },
-        .story = "To Land, the Crew Dropped Ropes From Here and About 200 People on the Ground Pulled. Then the Cone Locked Into a Mast and the Ship Turned Around It With the Wind, Like a Flag." },
+        .story = "To land, the crew dropped ropes from here and about 200 people on the ground pulled. Then the cone locked into a mast and the ship turned around it with the wind, like a flag." },
     [AIRSHIP_CELLS] = { .name = "Gas Cells", .note = "Sixteen, 200,000 Cubic Meters", .away = { 0, 62.0f, 0 },
-        .story = "They Were Designed for Helium, Which Does Not Burn. Only the United States Had Enough of It, and a Law Did Not Let It Leave the Country. They Were Filled With Hydrogen, Which Lifts a Little More and Burns With a Spark." },
+        .story = "They were designed for helium, which does not burn. Only the United States had enough of it, and a law did not let it leave the country. They were filled with hydrogen, which lifts a little more and burns with a spark." },
     [AIRSHIP_GONDOLA] = { .name = "Control Car", .note = "The Bridge of the Ship", .away = { 0, -22.0f, -12.0f },
-        .story = "One Person Steered With a Wheel and Another One Held the Height With a Second Wheel, Looking at the Horizon. A Change of a Few Degrees Was Enough to Spill the Glasses in the Dining Room, So They Did It With Great Care." },
+        .story = "One person steered with a wheel and another one held the height with a second wheel, looking at the horizon. A change of a few degrees was enough to spill the glasses in the dining room, so they did it with great care." },
     [AIRSHIP_CARS] = { .name = "Engine Cars", .note = "With a Mechanic in Each One", .away = { 22.0f, -10.0f, 0 }, .pair = true,
-        .story = "A Mechanic Stood Beside Each Engine for the Whole Trip, in Shifts of Two or Three Hours, With a Deafening Noise. To Get There, That Person Climbed Down a Ladder in the Open Air Above the Ocean." },
+        .story = "A mechanic stood beside each engine for the whole trip, in shifts of two or three hours, with a deafening noise. To get there, that person climbed down a ladder in the open air above the ocean." },
     [AIRSHIP_PROPELLERS] = { .name = "Propellers", .note = "Four Blades of Wood", .away = { 22.0f, -10.0f, 12.0f }, .pair = true,
-        .story = "They Push From Behind and Measure Six Meters. To Brake, the Crew Stopped the Engine and Started It Again in the Opposite Direction, Since the Blades Could Not Change Their Angle." },
+        .story = "They push from behind and measure six meters. To brake, the crew stopped the engine and started it again in the opposite direction, since the blades could not change their angle." },
     [AIRSHIP_DIESELS] = { .name = "Diesel Engines", .note = "DB 602, 16 Cylinders, 1,200 hp", .metal = true, .away = { 22.0f, -10.0f, -11.0f }, .pair = true,
-        .story = "Diesel Oil Is Hard to Set on Fire, and That Was a Relief Below So Much Hydrogen. The Same Family of Engines Moved Fast Boats. With the Four of Them the Ship Reached 135 km/h." },
+        .story = "Diesel oil is hard to set on fire, and that was a relief below so much hydrogen. The same family of engines moved fast boats. With the four of them the ship reached 135 km/h." },
     [AIRSHIP_RUDDERS] = { .name = "Rudders and Elevators", .note = "As Large as Apartments", .away = { 0, 0, 44.0f },
-        .story = "Cables of More Than 100 Meters Join Them to the Wheels of the Bridge, With Electric Motors That Help. If the Cables Broke, the Crew Could Move Them by Hand From a Post Inside the Lower Fin." },
+        .story = "Cables of more than 100 meters join them to the wheels of the bridge, with electric motors that help. If the cables broke, the crew could move them by hand from a post inside the lower fin." },
 #if defined(GABRIEL_HISTORICAL)
     [AIRSHIP_FINS] = { .name = "Vertical Fins", .note = "With the Flag of 1936", .away = { 0, 0, 27.0f },
-        .story = "Germany Made Its Aircraft Wear This Flag From 1935, and the Nazi Regime Used the Ship for Its Propaganda. The Swastika Is Here Because the Real One Had It. It Is the Emblem of a Dictatorship That Murdered Millions of People." },
+        .story = "Germany made its aircraft wear this flag from 1935, and the Nazi regime used the ship for its propaganda. The swastika is here because the real one had it. It is the emblem of a dictatorship that murdered millions of people.",
+        .plainNote = "Without Their Flag of 1936",
+        .plainStory = "Germany made its aircraft wear the flag of the Nazi regime from 1935, and used the ship for its propaganda. The settings leave the swastika out now, and they can bring it back. It is the emblem of a dictatorship that murdered millions of people." },
 #else
     [AIRSHIP_FINS] = { .name = "Vertical Fins", .note = "Without Their Flag of 1936", .away = { 0, 0, 27.0f },
-        .story = "Germany Made Its Aircraft Wear the Flag of the Nazi Regime From 1935, and Used the Ship for Its Propaganda. This Edition of the Game Leaves the Swastika Out. It Is the Emblem of a Dictatorship That Murdered Millions of People." },
+        .story = "Germany made its aircraft wear the flag of the Nazi regime from 1935, and used the ship for its propaganda. This edition of the game leaves the swastika out. It is the emblem of a dictatorship that murdered millions of people." },
 #endif
     [AIRSHIP_PLANES] = { .name = "Horizontal Fins", .note = "Hollow and Thick", .away = { 26.0f, 0, 12.0f }, .pair = true,
-        .story = "They Are So Thick That People Could Walk Inside. With the Nose a Little Up, the Whole Body Lifts Like a Wing, and That Made Up for the Weight of the Rain on the Cloth." },
+        .story = "They are so thick that people could walk inside. With the nose a little up, the whole body lifts like a wing, and that made up for the weight of the rain on the cloth." },
     [AIRSHIP_STERN] = { .name = "Stern", .note = "Where the Fire Began", .side = SIDE_BACK, .away = { 0, 0, 30.0f },
-        .story = "On 6 May 1937, at Lakehurst, a Flame Appeared Near the Upper Fin, Probably From Hydrogen That Escaped and a Static Spark. It Burned in 34 Seconds. 36 People Died, and 62 of the 97 on Board Survived." },
+        .story = "On 6 May 1937, at Lakehurst, a flame appeared near the upper fin, probably from hydrogen that escaped and a static spark. It burned in 34 seconds. 36 people died, and 62 of the 97 on board survived." },
     [AIRSHIP_DECKS] = { .name = "Passenger Decks", .note = "A Hotel for 50 People", .away = { 0, -48.0f, 0 },
-        .story = "There Were Cabins With Beds, a Dining Room, a Room to Write and a Piano of Aluminum. The Smoking Room Had a Double Door and a Higher Pressure, So That No Gas Could Enter, and the Only Lighter on Board." },
+        .story = "There were cabins with beds, a dining room, a room to write and a piano of aluminum. The smoking room had a double door and a higher pressure, so that no gas could enter, and the only lighter on board." },
     [AIRSHIP_KEEL] = { .name = "Keel", .note = "Fuel, Water and a Corridor", .away = { 0, -28.0f, 14.0f },
-        .story = "A Narrow Walkway Runs From One End to the Other Between the Tanks. The Ship Got Lighter as It Burned Its Fuel, So It Collected the Rain From the Roof to Stay Heavy, and in Other Cases It Let Gas Go." },
+        .story = "A narrow walkway runs from one end to the other between the tanks. The ship got lighter as it burned its fuel, so it collected the rain from the roof to stay heavy, and in other cases it let gas go." },
 };
 
 static const KitRule airshipRules[] = {
@@ -271,5 +273,5 @@ static void AddAirshipMachines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef hindenburgKit = { .maker = "Luftschiffbau Zeppelin, Germany", .firstFlight = "1936",
-    .story = "It Crossed the Atlantic in Two Days and a Half, When a Ship Needed Five. In Its First Year It Made 17 Round Trips and Nobody Got Hurt. Its Accident Was Filmed, and Those Images Ended the Age of the Passenger Airships.",
+    .story = "It crossed the Atlantic in two days and a half, when a ship needed five. In its first year it made 17 round trips and nobody got hurt. Its accident was filmed, and those images ended the age of the passenger airships.",
     .pieces = airshipPieces, .pieceCount = AIRSHIP_COUNT, .rules = airshipRules, .ruleCount = COUNT_OF(airshipRules), .cuts = { -100.0f, 64.0f }, .cutCount = 2, .frameGap = 15.0f, .openFrom = -999.0f, .openTo = -998.0f, .lining = { 150, 156, 162, 255 }, .addMachines = AddAirshipMachines };

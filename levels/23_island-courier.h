@@ -4,6 +4,6 @@
     .map = MAP_ISLANDS, .timeOfDay = TIME_MORNING,
     .startX = 0.0f, .startZ = -500.0f, .startYaw = 180.0f,
     .allowed = FIT_SMALL, .recommended = AIRCRAFT_SPITFIRE,
-    .timeLimit = 900.0f, .medals = { 410.0f, 540.0f, 720.0f },
+    .timeLimit = 900.0f, .medals = { 440.0f, 580.0f, 775.0f },
     .tasks = { LAND(3000.0f, 3900.0f), LAND(-3000.0f, 3300.0f), LAND(-3500.0f, -3300.0f) },
 },

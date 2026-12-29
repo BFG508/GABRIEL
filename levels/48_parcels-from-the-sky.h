@@ -4,7 +4,7 @@
     .map = MAP_ALPS, .timeOfDay = TIME_MORNING,
     .startX = 351.0f, .startHeight = 200.0f, .startZ = 5400.0f,
     .allowed = FIT_SMALL, .recommended = AIRCRAFT_CESSNA,
-    .medals = { 150.0f, 195.0f, 280.0f },
+    .medals = { 165.0f, 215.0f, 310.0f },
     .objects = {
         { .type = OBJECT_CLIMBER, .x = 924.0f, .z = 3900.0f }, { .type = OBJECT_CLIMBER, .x = 328.0f, .z = 2300.0f },
         { .type = OBJECT_CLIMBER, .x = 463.0f, .z = 700.0f }, { .type = OBJECT_CLIMBER, .x = -652.0f, .z = -1200.0f },

@@ -4,7 +4,7 @@
     .map = MAP_ISLANDS, .timeOfDay = TIME_SUNSET,
     .startX = 105.0f, .startZ = 260.0f,
     .allowed = ALLOW_SMALL_HELICOPTERS, .recommended = AIRCRAFT_APACHE,
-    .medals = { 285.0f, 370.0f, 535.0f },
+    .medals = { 295.0f, 380.0f, 550.0f },
     .objects = {
         { .type = OBJECT_FRIGATE, .x = 1200.0f, .z = 6500.0f, .yaw = 30.0f, .motion = MOTION_STRAIGHT, .speed = 4.0f },
         { .type = OBJECT_FRIGATE, .x = -900.0f, .z = 7600.0f, .motion = MOTION_CIRCLE, .speed = 5.0f, .circleRadius = 600.0f },

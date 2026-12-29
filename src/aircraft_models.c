@@ -12,7 +12,8 @@
 
 typedef enum CockpitKind { COCKPIT_LIGHT, COCKPIT_FIGHTER, COCKPIT_WIDE, COCKPIT_OPEN, COCKPIT_COUNT } CockpitKind;
 
-static AircraftModel models[AIRCRAFT_COUNT];
+#define PLAIN_HINDENBURG AIRCRAFT_COUNT     // The second Hindenburg of the historical edition, without a flag.
+static AircraftModel models[AIRCRAFT_COUNT + 1];
 static Mesh cockpits[COCKPIT_COUNT], needleMesh;
 
 // --- Cessna 172 ------------------------------------------------------------
@@ -1943,23 +1944,27 @@ static void (*const builders[AIRCRAFT_COUNT])(AircraftModel *) = {
     [AIRCRAFT_F16] = BuildF16, [AIRCRAFT_TYPHOON] = BuildTyphoon, [AIRCRAFT_TOMCAT] = BuildTomcat, [AIRCRAFT_BERKUT] = BuildBerkut, [AIRCRAFT_SR71] = BuildSR71,
     [AIRCRAFT_B2] = BuildB2, [AIRCRAFT_FALCON] = BuildFalcon, [AIRCRAFT_A320] = BuildA320, [AIRCRAFT_CONCORDE] = BuildConcorde, [AIRCRAFT_TU144] = BuildTu144,
     [AIRCRAFT_BELUGA] = BuildBeluga, [AIRCRAFT_JUMBO] = BuildJumbo, [AIRCRAFT_MRIYA] = BuildMriya, [AIRCRAFT_H145] = BuildH145,
-    [AIRCRAFT_APACHE] = BuildApache, [AIRCRAFT_MI26] = BuildMi26, [AIRCRAFT_HINDENBURG] = BuildHindenburg,
+    [AIRCRAFT_APACHE] = BuildApache, [AIRCRAFT_MI26] = BuildMi26,
 };
 
-static void BuildAircraft(AircraftId id, AircraftModel *model) {
+static int CountModels(void) { return HasFlagOf1936() ? AIRCRAFT_COUNT + 1 : AIRCRAFT_COUNT; }
+
+static void BuildAircraft(int id, bool flag, AircraftModel *model) {
     *model = (AircraftModel){ 0 };
     ResetBuilder(&body);
     ResetBuilder(&piece);
     surfaceLines = (SurfaceLines){ 0 };
-    builders[id](model);
+    if (id == AIRCRAFT_HINDENBURG || id == PLAIN_HINDENBURG) BuildHindenburg(model, flag);
+    else builders[id](model);
 }
 
 // Runs in the worker: it only fills memory.
 static void BuildModels(void) {
-    for (int i = 0; i < AIRCRAFT_COUNT; i++) {
-        BuildAircraft((AircraftId)i, &models[i]);
+    for (int i = 0; i < CountModels(); i++) {
+        BuildAircraft(i, i == AIRCRAFT_HINDENBURG && HasFlagOf1936(), &models[i]);
         models[i].glass = TakeGlass(&body);
         models[i].body = TakeMesh(&body);
+        ShareTurn();
     }
     for (int i = 0; i < COCKPIT_COUNT; i++) {
         ResetBuilder(&body);
@@ -1984,7 +1989,7 @@ void CollectAircraft(AircraftId id, MeshBuilder *to, ShapeLog *log, Vector3 whee
     static AircraftModel model;
     *log = (ShapeLog){ 0 };
     body.log = log;
-    BuildAircraft(id, &model);
+    BuildAircraft((int)id, IsFlagOf1936Shown(), &model);
     body.log = NULL;
     *to = body;
     body = (MeshBuilder){ 0 };
@@ -2010,7 +2015,7 @@ void LoadAircraftModels(void) {
     }
     FinishWork();
     building = false;
-    for (int i = 0; i < AIRCRAFT_COUNT; i++) {
+    for (int i = 0; i < CountModels(); i++) {
         SendMesh(&models[i].body);
         SendMesh(&models[i].glass);
         for (int p = 0; p < models[i].partCount; p++) SendMesh(&models[i].parts[p].mesh);
@@ -2023,7 +2028,7 @@ void LoadAircraftModels(void) {
 void UnloadAircraftModels(void) {
     for (int i = 0; i < COCKPIT_COUNT; i++) UnloadMesh(cockpits[i]);
     UnloadMesh(needleMesh);
-    for (int i = 0; i < AIRCRAFT_COUNT; i++) {
+    for (int i = 0; i < CountModels(); i++) {
         UnloadMesh(models[i].body);
         if (models[i].glass.vertexCount > 0) UnloadMesh(models[i].glass);
         for (int p = 0; p < models[i].partCount; p++) UnloadMesh(models[i].parts[p].mesh);
@@ -2031,7 +2036,10 @@ void UnloadAircraftModels(void) {
     }
 }
 
-const AircraftModel *GetAircraftModel(AircraftId id) { return &models[(int)id >= 0 && id < AIRCRAFT_COUNT ? id : AIRCRAFT_CESSNA]; }
+const AircraftModel *GetAircraftModel(AircraftId id) {
+    if (id == AIRCRAFT_HINDENBURG && HasFlagOf1936() && !IsFlagOf1936Shown()) return &models[PLAIN_HINDENBURG];
+    return &models[(int)id >= 0 && id < AIRCRAFT_COUNT ? id : AIRCRAFT_CESSNA];
+}
 
 int CountAircraftTriangles(AircraftId id) {
     const AircraftModel *model = GetAircraftModel(id);

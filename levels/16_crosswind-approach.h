@@ -3,7 +3,7 @@
     .briefing = "Stay Inside the Marked Route and Land in a Strong Crosswind.",
     .map = MAP_VALLEY, .timeOfDay = TIME_MORNING,
     .weather = { .wind = { 10.0f, 0.0f, 1.0f }, .gusts = 3.0f, .turbulence = 0.15f },
-    .startX = 0.0f, .startHeight = 260.0f, .startZ = 6800.0f,
+    .startX = 0.0f, .startHeight = 260.0f, .startZ = 6800.0f, .startSpeed = 150.0f,
     .allowed = FIT_SMALL | ALLOW(AIRCRAFT_SR71), .recommended = AIRCRAFT_CESSNA,
     .corridor = 260.0f, .ceiling = 420.0f,
     .medals = { 130.0f, 170.0f, 230.0f },

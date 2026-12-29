@@ -39,8 +39,8 @@ if [ ! -f "$HEADERS/ready" ]; then
     mkdir -p "$HEADERS/X11" "$TOOLS/unpacked"
     while read -r name sum; do
         case $name in xorgproto*) kind=proto;; *) kind=lib;; esac
-        # The server of X.Org does not always answer. The Yocto Project keeps the same files.
-        download "https://www.x.org/releases/individual/$kind/$name.tar.xz" "$sum" "https://downloads.yoctoproject.org/mirror/sources/$name.tar.xz"
+        # The Yocto Project keeps the files of X.Org, whose own server often does not answer.
+        download "https://downloads.yoctoproject.org/mirror/sources/$name.tar.xz" "$sum" "https://www.x.org/releases/individual/$kind/$name.tar.xz"
         tar xf "$file" -C "$TOOLS/unpacked"
         cp -R "$TOOLS/unpacked/$name/include/." "$HEADERS/"
     done <<LIST
@@ -65,39 +65,45 @@ fi
 # --- Game ---
 
 export ZIG_GLOBAL_CACHE_DIR="$TOOLS/cache" ZIG_LOCAL_CACHE_DIR="$TOOLS/cache"
-COMPILE="$ZIG cc -target $ARCH-linux-gnu.2.17 -O2"
-WARNINGS="-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes -Werror"
-HEADER=$(ls -t include/*.h levels/*.h | head -n 1)
+compile() { "$ZIG" cc -target "$ARCH-linux-gnu.2.17" -O2 "$@"; }
 
 # The whole program is made of independent files: eight at a time.
 count=0
 background() { "$@" & count=$((count + 1)); [ $((count % 8)) -ne 0 ] || wait; }
-compile_raylib() { $COMPILE -std=gnu99 -fno-sanitize=undefined -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -D_GLFW_X11 -isystem "$HEADERS" -I"$RAYLIB" -I"$RAYLIB/external/glfw/include" -c "$RAYLIB/$1.c" -o "$OUT/raylib/$1.o" || rm -f "$OUT/raylib/$1.o"; }
-compile_game() { $COMPILE -std=c99 $WARNINGS -DGAME_VERSION="$VERSION" -DPLATFORM_DESKTOP -Iinclude -isystem "$RAYLIB" $3 -c "$1" -o "$2" || rm -f "$2"; }
+compile_raylib() {     # file of raylib, object
+    compile -std=gnu99 -fno-sanitize=undefined -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -D_GLFW_X11 \
+        -isystem "$HEADERS" -I"$RAYLIB" -I"$RAYLIB/external/glfw/include" -c "$1" -o "$2" || rm -f "$2"
+}
+compile_game() {     # source, object, edition
+    compile -std=c99 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes -Werror \
+        -DGAME_VERSION="$VERSION" -DPLATFORM_DESKTOP -Iinclude -isystem "$RAYLIB" ${3:+"$3"} -c "$1" -o "$2" || rm -f "$2"
+}
 # Only what changed is compiled again. A new header compiles everything.
-is_ready() { [ "$2" -nt "$1" ] && [ "$2" -nt "$HEADER" ] && [ "$2" -nt VERSION ] && [ "$2" -nt linux/build.sh ]; }
+is_ready() { [ -f "$2" ] && [ -z "$(find "$1" include levels VERSION linux/build.sh -type f ! -name '*.md' -newer "$2")" ]; }
 
-objects="" historical=""       # What the two editions share, and then what each one has.
-plain=""
+# What the two editions share, and then what each one has. The linker reads these lists.
+SHARED="$OUT/shared.txt" PLAIN="$OUT/plain.txt" HISTORICAL="$OUT/historical.txt"
+: > "$SHARED"; : > "$PLAIN"; : > "$HISTORICAL"
 for name in rcore rshapes rtextures rtext rmodels raudio utils rglfw; do
     object="$OUT/raylib/$name.o"
-    objects="$objects $object"
-    [ "$object" -nt linux/build.sh ] || background compile_raylib $name
+    echo "$object" >> "$SHARED"
+    if [ ! -f "$object" ] || [ -n "$(find linux/build.sh -newer "$object")" ]; then background compile_raylib "$RAYLIB/$name.c" "$object"; fi
 done
 for source in src/*.c; do
     name=$(basename "$source" .c).o
-    is_ready "$source" "$OUT/game/$name" || background compile_game "$source" "$OUT/game/$name" ""
+    is_ready "$source" "$OUT/game/$name" || background compile_game "$source" "$OUT/game/$name"
     if grep -q GABRIEL_HISTORICAL "$source"; then
-        plain="$plain $OUT/game/$name"
-        historical="$historical $OUT/historical/$name"
+        echo "$OUT/game/$name" >> "$PLAIN"
+        echo "$OUT/historical/$name" >> "$HISTORICAL"
         is_ready "$source" "$OUT/historical/$name" || background compile_game "$source" "$OUT/historical/$name" -DGABRIEL_HISTORICAL
     else
-        objects="$objects $OUT/game/$name"
+        echo "$OUT/game/$name" >> "$SHARED"
     fi
 done
 wait
-for object in $objects $plain $historical; do [ -f "$object" ] || fail "$object was not built."; done
+cat "$SHARED" "$PLAIN" "$HISTORICAL" > "$OUT/all.txt"
+while read -r object; do [ -f "$object" ] || fail "$object was not built."; done < "$OUT/all.txt"
 # X11, OpenGL and the sound system are looked for when the game starts.
-$COMPILE -s $objects $plain -lm -lpthread -ldl -lrt -o "dist/GABRIEL.$ARCH"
-$COMPILE -s $objects $historical -lm -lpthread -ldl -lrt -o "dist/GABRIEL-Historical.$ARCH"
+compile -s "@$SHARED" "@$PLAIN" -lm -lpthread -ldl -lrt -o "dist/GABRIEL.$ARCH"
+compile -s "@$SHARED" "@$HISTORICAL" -lm -lpthread -ldl -lrt -o "dist/GABRIEL-Historical.$ARCH"
 echo "Ready: dist/GABRIEL.$ARCH and dist/GABRIEL-Historical.$ARCH"

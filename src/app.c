@@ -123,13 +123,25 @@ static void Enter(int order) {
 
 static void EndEnter(void) { SetCanvasGroup(1.0f, 0.0f, 0.0f); }
 
+// Only a computer program has a window with a size to choose.
+static bool HasOwnWindow(void) { return !IsPhone() && !IsWebPage(); }
+
+// The browser can leave the full screen by itself, so there the page knows better than the setting.
+static bool FillsScreen(void) { return IsWebPage() ? IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) : !profile.settings.windowed; }
+
+static void ChangeWindow(void) {
+    profile.settings.windowed = FillsScreen();
+    if (IsWebPage()) ToggleBorderlessWindowed();
+}
+
 static void ApplySettings(void) {
     const Settings *s = &profile.settings;
     SetAudioVolumes(s->musicVolume * s->musicVolume, s->effectsVolume * s->effectsVolume, s->engineVolume * s->engineVolume);
     SetRenderQuality(s->quality >= 0 ? (Quality)s->quality : automaticQuality);
     follow.mode = (FollowMode)s->camera;
+    ShowFlagOf1936(s->flagOf1936);
     SetWindowShape(s->windowed, s->windowSize);
-    SetRenderLines(s->windowed && !IsPhone() ? 0 : s->resolution);
+    SetRenderLines(s->windowed && HasOwnWindow() ? 0 : s->resolution);
     SetFrameLimit(s->frameRate);
 }
 
@@ -284,6 +296,7 @@ static void StartLoading(void) {
 
 // A little of the work in each frame, so that the chart keeps moving.
 static void ContinueLoading(void) {
+    HelpWork(0.012f);
     double start = GetTime();
     while (loadStage != LOAD_READY && GetTime() - start < 0.005) {
         if (loadStage == LOAD_PLANNING) {
@@ -374,7 +387,7 @@ static void DrawTitle(float dt) {
     Rectangle area = GetCanvasArea();
     FillGradientH((Rectangle){ 0.0f, 0.0f, fmaxf(size.x * 0.62f, 820.0f), size.y }, WithAlpha(COLOR_INK, 0.86f), WithAlpha(COLOR_INK, 0.0f));
     const float width = 272.0f, height = GetRowHeight() > 50.0f ? 56.0f : 48.0f, gap = height + 8.0f;
-    float x = area.x + 56.0f, y = area.y + (area.height - 188.0f - gap * 5.0f) * 0.5f;
+    float x = area.x + 56.0f, y = area.y + (area.height - 188.0f - gap * (IsWebPage() ? 4.0f : 5.0f)) * 0.5f;
     Enter(0);
     DrawLabel("GABRIEL", x - 4.0f, y, 88.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_LEFT);
     Enter(1);
@@ -395,7 +408,7 @@ static void DrawTitle(float dt) {
     if (Button((Rectangle){ x, row + gap * 3.0f, half, height }, "Settings", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_TITLE; OpenScreen(SCREEN_SETTINGS); }
     if (Button((Rectangle){ x + half + 8.0f, row + gap * 3.0f, half, height }, "How to Fly", BUTTON_NORMAL, true)) { settingsReturn = SCREEN_TITLE; OpenScreen(SCREEN_HELP); }
     Enter(12);
-    if (Button((Rectangle){ x, row + gap * 4.0f, width, height }, "Quit", BUTTON_QUIET, true)) closing = true;
+    if (!IsWebPage() && Button((Rectangle){ x, row + gap * 4.0f, width, height }, "Quit", BUTTON_QUIET, true)) closing = true;
 #if defined(GABRIEL_HISTORICAL)
     static const char *const version = "Historical Edition, Version " TEXT_OF(GAME_VERSION);
 #else
@@ -664,7 +677,7 @@ static void DrawChoice(float dt) {
     float x = panel.x + 22.0f, half = panel.width * 0.5f - 34.0f;
     DrawLabel(spec->name, x, panel.y + 16.0f, 28.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_LEFT);
     DrawParagraph(spec->summary, x, panel.y + 52.0f, half, 15.0f, COLOR_MUTED, ALIGN_LEFT);
-    DrawLabel(TextFormat("Top Speed %d %s", (int)roundf(ConvertSpeed(spec->maxSpeed, profile.settings.units)), profile.settings.units == UNITS_AVIATION ? "kt" : "km/h"), x, panel.y + 112.0f, 15.0f, COLOR_IVORY, WEIGHT_REGULAR, ALIGN_LEFT);
+    DrawLabel(TextFormat("Top Speed %d %s", (int)roundf(ConvertSpeed(GetTopSpeed(spec), profile.settings.units)), profile.settings.units == UNITS_AVIATION ? "kt" : "km/h"), x, panel.y + 112.0f, 15.0f, COLOR_IVORY, WEIGHT_REGULAR, ALIGN_LEFT);
     float best = GetAircraftTime(&profile, selectedLevel, model, selectedAircraft);
     if (best > 0.0f) {
         const char *yours = TextFormat(half < 360.0f ? "%s" : "Your Best %s", FormatTime(best));
@@ -720,7 +733,8 @@ static void DrawSettings(float dt) {
     Rectangle view = { x - 8.0f, area.y + 72.0f, width + 24.0f, area.height - 84.0f };
     // The hints are for keys and gamepads, so a phone needs a gamepad to offer them.
     bool touchDevice = IsPhone(), hints = !touchDevice || IsGamepadConnected(), changed = false;
-    int touchRows = touchDevice ? (HasTiltSensor() ? 4 : 3) : 0, flightRows = hints ? 5 : 4, rows = 11 + flightRows - (touchDevice ? 1 : 0) + touchRows;
+    int touchRows = touchDevice ? (HasTiltSensor() ? 4 : 3) : 0, flightRows = hints ? 5 : 4;
+    int graphicsRows = 6 + (CanFillScreen() ? 1 : 0) + (HasFlagOf1936() ? 1 : 0), rows = 4 + graphicsRows + flightRows + touchRows;
     float y = view.y + BeginScroll(view, gap * (float)rows + 52.0f * (touchDevice ? 4.0f : 3.0f) + 20.0f, &listScroll);
     // Each group is one panel, with a thin line between its rows.
     #define SECTION(title, count) do { \
@@ -736,22 +750,26 @@ static void DrawSettings(float dt) {
     changed |= Slider(ROW, "Effects", &s->effectsVolume, 0.0f, 1.0f, 0.05f, TextFormat("%d %%", (int)roundf(s->effectsVolume * 100.0f))); y += gap;
     changed |= Slider(ROW, "Engine and Wind", &s->engineVolume, 0.0f, 1.0f, 0.05f, TextFormat("%d %%", (int)roundf(s->engineVolume * 100.0f))); y += gap;
     END_SECTION();
-    SECTION("Graphics", touchDevice ? 6 : 7);
+    SECTION("Graphics", graphicsRows);
     int quality = s->quality + 1;
     char balanced[32], rateNames[MAX_OPTIONS][24], sizeNames[MAX_OPTIONS][32];
     const char *qualities[QUALITY_COUNT + 1] = { balanced }, *rateList[MAX_OPTIONS], *sizeList[MAX_OPTIONS];
     snprintf(balanced, sizeof(balanced), "Balanced, %s", levels[automaticQuality]);
     for (int i = 0; i < QUALITY_COUNT; i++) qualities[i + 1] = levels[i];
     if (Choice(ROW, "Quality", qualities, QUALITY_COUNT + 1, &quality)) { s->quality = quality - 1; changed = true; } y += gap;
-    int rates[MAX_OPTIONS], rateCount = ListFrameRates(fastestRate, touchDevice, rates), rate = FindOption(rates, rateCount, s->frameRate);
+    int rates[MAX_OPTIONS], rateCount = ListFrameRates(fastestRate, !HasOwnWindow(), rates), rate = FindOption(rates, rateCount, s->frameRate);
     for (int i = 0; i < rateCount; i++) {
         snprintf(rateNames[i], sizeof(rateNames[i]), i == 0 ? "Match Screen, %d" : "%d", i == 0 ? (int)roundf(1.0f / GetScreenPeriod()) : rates[i]);
         rateList[i] = rateNames[i];
     }
     if (Choice(ROW, "Frames per Second", rateList, rateCount, &rate)) { s->frameRate = rates[rate]; changed = true; } y += gap;
     // In full screen the scene changes its lines and the interface stays sharp. A window changes its size.
-    bool inWindow = s->windowed && !touchDevice;
-    int screenWide = IsPhone() ? GetRenderWidth() : GetMonitorWidth(GetCurrentMonitor()), screenHigh = IsPhone() ? GetRenderHeight() : GetMonitorHeight(GetCurrentMonitor());
+    bool inWindow = s->windowed && HasOwnWindow();
+    int screenWide = HasOwnWindow() ? GetMonitorWidth(GetCurrentMonitor()) : GetRenderWidth(), screenHigh = HasOwnWindow() ? GetMonitorHeight(GetCurrentMonitor()) : GetRenderHeight();
+    if (!inWindow && HasOwnWindow()) {
+        screenWide = (int)roundf((float)screenWide * GetPixelsPerPoint());
+        screenHigh = (int)roundf((float)screenHigh * GetPixelsPerPoint());
+    }
     int sizes[MAX_OPTIONS], sizeCount = ListLines(screenHigh, sizes), *sizeValue = inWindow ? &s->windowSize : &s->resolution, size = FindOption(sizes, sizeCount, *sizeValue);
     float shape = inWindow ? 16.0f / 9.0f : (float)screenWide / fmaxf((float)screenHigh, 1.0f);
     for (int i = 0; i < sizeCount; i++) {
@@ -761,13 +779,17 @@ static void DrawSettings(float dt) {
     }
     if (Choice(ROW, inWindow ? "Window Size" : "Resolution", sizeList, sizeCount, &size)) { *sizeValue = sizes[size]; changed = true; } y += gap;
     changed |= Slider(ROW, "Interface Size", &s->uiScale, 0.8f, 1.3f, 0.05f, TextFormat("%d %%", (int)roundf(s->uiScale * 100.0f))); y += gap;
-    if (!touchDevice) {
-        bool full = !s->windowed;
-        if (Toggle(ROW, "Full Screen", &full)) { s->windowed = !full; changed = true; }
+    if (CanFillScreen()) {
+        bool full = FillsScreen();
+        if (Toggle(ROW, "Full Screen", &full)) { ChangeWindow(); changed = true; }
         y += gap;
     }
     changed |= Choice(ROW, "Camera", cameras, FOLLOW_MODE_COUNT, &s->camera); y += gap;
     changed |= Toggle(ROW, "Reduce Motion in Menus", &s->reduceMotion); y += gap;
+    if (HasFlagOf1936()) {
+        // Two models of the Hindenburg: the real one, and the one of the usual edition.
+        changed |= Toggle(ROW, "Historical Models", &s->flagOf1936); y += gap;
+    }
     END_SECTION();
     SECTION("Flight", flightRows);
     int mode = s->realistic ? 1 : 0;
@@ -1297,6 +1319,7 @@ static void WatchPerformance(float dt) {
     if (profile.settings.quality >= 0) { SetRenderResolution(1.0f); return; }
     if (!IsPhone() && !IsWindowFocused()) { wait = 0.0f; return; }      // The system slows down a window behind another one.
     bool flying = screen == SCREEN_FLIGHT && loadStage == LOAD_NONE;
+    if (IsWebPage() && loadStage != LOAD_NONE) { ForgetFrameWork(); wait = -0.5f; return; }    // A page loads between its images, so they are late.
     if (!flying && calm > 15.0f && automaticQuality < most) {
         // The first measure was too careful. A better image starts between two flights, where nobody notices the change.
         calm = 0.0f;
@@ -1367,7 +1390,8 @@ static void SetCanvas(void) {
 static void ShowStudio(float time) {
     BeginDrawing();
     SetCanvas();
-    DrawStudio(profile.settings.reduceMotion ? STUDIO_ENTRY : time);
+    // A web page moves the logo itself while it opens, so there the game goes on from its end.
+    DrawStudio(profile.settings.reduceMotion || IsWebPage() ? STUDIO_ENTRY : time);
     FlushCanvas();
     TakeSnapshot();             // It fades into the title.
     EndDrawing();
@@ -1391,13 +1415,15 @@ static void PlayStudio(double start, float end) {
 
 // --- Balanced --------------------------------------------------------------
 
-static void DrawHiddenScene(bool first) {
+static void DrawHiddenScene(bool first, int images) {
     AnswerSystem();
     SetRenderPatience(first);
-    BeginDrawing();
-    SetCanvas();
-    DrawMenuBackdrop(0.0f);
-    EndDrawing();
+    for (int i = 0; i < images; i++) {
+        BeginDrawing();
+        SetCanvas();
+        DrawMenuBackdrop(0.0f);
+        EndDrawing();
+    }
     WaitForGraphics();
     SetRenderPatience(false);
     AnswerSystem();
@@ -1405,14 +1431,18 @@ static void DrawHiddenScene(bool first) {
 
 // Seconds that this device needs for the scene of the title, without showing it.
 // Other programs and a graphics card that is still waking up only make it look
-// slower, so the best of a third of a second is the one that counts.
+// slower, so the best of a third of a second is the one that counts. A browser
+// takes several milliseconds to answer that an image is ready, so there one
+// answer is for eight images.
 static float MeasureScene(void) {
     float best = 0.0f;
+    int images = 1;
     double first = GetTime();
     for (int i = 0; i < 60 && (i < 2 || GetTime() - first < 0.33); i++) {     // The first one only prepares.
         double start = GetTime();
-        DrawHiddenScene(i == 0);
-        float time = (float)(GetTime() - start);
+        DrawHiddenScene(i == 0, images);
+        float time = (float)(GetTime() - start) / (float)images;
+        images = IsWebPage() && time < 0.04f ? 8 : 1;
         if (i > 0 && (best <= 0.0f || time < best)) best = time;
     }
     return best;
@@ -1421,7 +1451,7 @@ static float MeasureScene(void) {
 // Tries the qualities the first time on each device, and remembers the best one.
 static void FindBalance(void) {
     Settings *s = &profile.settings;
-    int device = (GetGraphicsId() + GetRenderWidth() * 7919 + GetRenderHeight() * 104729 + s->resolution * 31 + (int)roundf(1.0f / GetWantedPeriod()) * 613) % 1000000;
+    int device = (GetGraphicsId() + GetRenderWidth() * 7919 + GetRenderHeight() * 104729 + s->resolution * 31 + (int)roundf(1.0f / GetWantedPeriod()) * 613 + (IsWebPage() ? 1 : 0)) % 1000000;
     if (s->balanced < 0 || s->balancedFor != device) {
         float seconds[QUALITY_COUNT] = { 0 };
         int quality = 0;
@@ -1467,7 +1497,7 @@ bool InitApp(void) {
     ShowStudio(STUDIO_ENTRY);
     LoadMenuWorld();
     ShowStudio(STUDIO_ENTRY);
-    DrawHiddenScene(true);
+    DrawHiddenScene(true, 1);
     ShowStudio(STUDIO_ENTRY);
     if (complete) FindBalance();
     PlayStudio(start, STUDIO_SECONDS);
@@ -1531,7 +1561,7 @@ void UpdateApp(float dt) {
     UpdateInput(dt);
     leftApp = WasAppSuspended();        // Asked in the menus too, or the next flight would begin paused.
     if (!IsPhone() && IsKeyPressed(KEY_F11)) {
-        profile.settings.windowed = !profile.settings.windowed;
+        ChangeWindow();
         ApplySettings();
         SaveProfile(&profile);
     }

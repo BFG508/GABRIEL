@@ -27,6 +27,7 @@ static const Field fields[] = {
     FIELD(musicVolume, FIELD_FLOAT, 0.0f, 1.0f), FIELD(effectsVolume, FIELD_FLOAT, 0.0f, 1.0f), FIELD(engineVolume, FIELD_FLOAT, 0.0f, 1.0f),
     FIELD(quality, FIELD_INT, -1.0f, 3.0f), FIELD(realistic, FIELD_BOOL, 0.0f, 1.0f), FIELD(invertPitch, FIELD_BOOL, 0.0f, 1.0f),
     FIELD(showHelp, FIELD_BOOL, 0.0f, 1.0f), FIELD(reduceMotion, FIELD_BOOL, 0.0f, 1.0f), FIELD(windowed, FIELD_BOOL, 0.0f, 1.0f), FIELD(units, FIELD_INT, 0.0f, 1.0f),
+    FIELD(flagOf1936, FIELD_BOOL, 0.0f, 1.0f),
     FIELD(uiScale, FIELD_FLOAT, 0.8f, 1.3f), FIELD(sensitivity, FIELD_FLOAT, 0.5f, 1.5f), FIELD(camera, FIELD_INT, 0.0f, 2.0f),
     FIELD(touchSteering, FIELD_INT, 0.0f, 1.0f), FIELD(swapTouchSides, FIELD_BOOL, 0.0f, 1.0f), FIELD(touchSize, FIELD_FLOAT, 0.8f, 1.4f),
     FIELD(touchOpacity, FIELD_FLOAT, 0.3f, 1.0f), FIELD(frameRate, FIELD_INT, 0.0f, MAX_FRAME_RATE), FIELD(resolution, FIELD_INT, 0.0f, 8640.0f),
@@ -36,7 +37,7 @@ static const Field fields[] = {
 void ResetProfile(Profile *profile) {
     *profile = (Profile){ 0 };
     profile->settings = (Settings){
-        .musicVolume = 0.6f, .effectsVolume = 0.8f, .engineVolume = 0.7f, .quality = -1, .balanced = -1, .showHelp = true,
+        .musicVolume = 0.6f, .effectsVolume = 0.8f, .engineVolume = 0.7f, .quality = -1, .balanced = -1, .showHelp = true, .flagOf1936 = true,
         .uiScale = 1.0f, .sensitivity = 1.0f, .touchSize = 1.0f, .touchOpacity = 0.7f,
     };
 }
@@ -294,7 +295,7 @@ static bool ReplaceSave(const char *path, const char *text, int length) {
     if (!written) return false;
     remove(previous);
     rename(path, previous);
-    return rename(fresh, path) == 0;
+    return rename(fresh, path) == 0 && KeepSave(path);
 }
 
 void LoadProfile(Profile *profile) {

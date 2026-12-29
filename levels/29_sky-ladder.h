@@ -4,7 +4,7 @@
     .map = MAP_ISLANDS, .timeOfDay = TIME_NOON,
     .startX = 3600.0f, .startHeight = 420.0f, .startZ = 5200.0f,
     .allowed = ALLOW_FIGHTERS, .recommended = AIRCRAFT_TYPHOON,
-    .medals = { 145.0f, 190.0f, 275.0f },
+    .medals = { 135.0f, 175.0f, 255.0f },
     .tasks = {
         RING(3600.0f, 688.0f, 3000.0f, 200.0f, 0.0f), RING(2546.0f, 1300.0f, 454.0f, 200.0f, 45.0f), RING(0.0f, 1805.0f, -600.0f, 200.0f, 90.0f),
         RING(-2546.0f, 2500.0f, 454.0f, 200.0f, -45.0f), RING(-3600.0f, 3048.0f, 3000.0f, 200.0f, 0.0f), RING(-2546.0f, 3700.0f, 5546.0f, 200.0f, 45.0f),

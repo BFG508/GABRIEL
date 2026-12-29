@@ -12,6 +12,8 @@
 #if defined(PLATFORM_ANDROID)
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
+#elif defined(PLATFORM_WEB)
+#include <GLES3/gl3.h>
 #else
 #include "external/glad.h"
 #endif
@@ -19,7 +21,7 @@
 #define GL_DEPTH_BITS 0x0D56        // Left out of glad because OpenGL 3 dropped it, but every driver answers.
 #endif
 
-#if defined(PLATFORM_ANDROID)
+#if defined(PLATFORM_ANDROID) || defined(PLATFORM_WEB)
 bool CanDrawOffscreen(void) { return true; }
 #else
 // OpenGL 3.0 has it, and older drivers may offer it as an extension.
@@ -35,7 +37,8 @@ static bool snapshotReady;
 // --- Several samples per pixel ---------------------------------------------
 // Every computer has them. OpenGL ES 2.0 does not, but almost every phone offers
 // them: as an extension that costs nearly nothing, because the chip resolves each
-// tile by itself, or with the functions of OpenGL ES 3. The others use a filter.
+// tile by itself, or with the functions of OpenGL ES 3, which a browser always has.
+// The others use a filter.
 
 #if defined(PLATFORM_ANDROID)
 #define GL_READ_FRAMEBUFFER 0x8CA8
@@ -83,7 +86,11 @@ static void ForgetDepth(void) { static const GLenum depth = GL_DEPTH_ATTACHMENT;
 #define deepFormat GL_DEPTH_COMPONENT24
 #define storeSamples glRenderbufferStorageMultisample
 #define copySamples glBlitFramebuffer
+#if defined(PLATFORM_WEB)
+static bool CanSample(void) { return true; }
+#else
 static bool CanSample(void) { return storeSamples != NULL && copySamples != NULL; }
+#endif
 static bool ResolvesAlone(void) { return false; }
 static void AttachSamples(GLuint texture, int samples) { (void)texture; (void)samples; }
 static void ForgetDepth(void) {}
@@ -233,7 +240,19 @@ void DrawSnapshot(float alpha) {
     DrawTexturePro(snapshot, source, (Rectangle){ 0.0f, 0.0f, (float)GetScreenWidth(), (float)GetScreenHeight() }, (Vector2){ 0.0f, 0.0f }, 0.0f, Fade(WHITE, alpha));
 }
 
+#if defined(PLATFORM_WEB)
+// A browser does not wait in glFinish(), but it has to finish the image to read a pixel of it.
+void WaitForGraphics(void) {
+    unsigned char pixel[4];
+    GLint reading = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &reading);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);      // Nobody can read from an image with several samples.
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)reading);
+}
+#else
 void WaitForGraphics(void) { glFinish(); }
+#endif
 
 int GetGraphicsId(void) {
     const GLenum names[2] = { GL_RENDERER, GL_VERSION };

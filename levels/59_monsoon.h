@@ -5,6 +5,6 @@
     .weather = { .wind = { -12.0f, 0.0f, 3.0f }, .gusts = 6.0f, .turbulence = 0.45f },
     .startX = 600.0f, .startHeight = 420.0f, .startZ = 8200.0f,
     .allowed = ALLOW_AIRLINERS | ALLOW(AIRCRAFT_FALCON), .recommended = AIRCRAFT_FALCON,
-    .medals = { 93.0f, 120.0f, 175.0f },
+    .medals = { 88.0f, 114.0f, 165.0f },
     .tasks = { LAND(0.0f, 0.0f) },
 },

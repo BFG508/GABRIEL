@@ -10,37 +10,37 @@ enum { TYPHOON_FUSELAGE, TYPHOON_RADOME, TYPHOON_RADAR, TYPHOON_CANOPY, TYPHOON_
 
 static const PieceDef typhoonPieces[TYPHOON_COUNT] = {
     [TYPHOON_FUSELAGE] = { .name = "Fuselage", .note = "Carbon Fiber on Most of the Skin",
-        .story = "Only a Small Part of the Surface Is Metal. The Aircraft Is Unstable, So a Computer Has to Hold It Straight All the Time. In Exchange, It Turns the Instant That the Pilot Asks for It." },
+        .story = "Only a small part of the surface is metal. The aircraft is unstable, so a computer has to hold it straight all the time. In exchange, it turns the instant that the pilot asks for it." },
     [TYPHOON_RADOME] = { .name = "Radome", .note = "The Radar Looks Through It", .side = SIDE_BACK, .away = { 0, 0, -5.4f },
-        .story = "Radio Waves Cross Its Glass Fiber Almost Without a Loss. The Tube at the Tip Feels the Pressure of the Air, and From It the Computers Work Out the Speed and the Height." },
+        .story = "Radio waves cross its glass fiber almost without a loss. The tube at the tip feels the pressure of the air, and from it the computers work out the speed and the height." },
     [TYPHOON_RADAR] = { .name = "Captor Radar", .note = "An Antenna That Turns", .away = { 0, 0, -2.6f },
-        .story = "Motors Move the Flat Antenna So Fast That It Can Follow Many Targets at Once. Newer Typhoons Carry One With Over a Thousand Small Transmitters, Which Steers Its Beam Without Waiting for Any Motor." },
+        .story = "Motors move the flat antenna so fast that it can follow many targets at once. Newer Typhoons carry one with over a thousand small transmitters, which steers its beam without waiting for any motor." },
     [TYPHOON_CANOPY] = { .name = "Canopy", .note = "One Large Bubble", .away = { 0, 2.8f, -0.4f },
-        .story = "The Pilot Sits High to See Behind the Tail. The Helmet Draws the Speed and the Targets on Its Glass, So the Pilot Can Aim a Missile by Looking at Something, Even at One Side." },
+        .story = "The pilot sits high to see behind the tail. The helmet draws the speed and the targets on its glass, so the pilot can aim a missile by looking at something, even at one side." },
     [TYPHOON_SEAT] = { .name = "Ejection Seat", .note = "Martin-Baker Mk 16", .away = { 0, 4.6f, 0.4f },
-        .story = "Martin-Baker Is a British Company That Has Saved More Than 7,700 Lives With Its Seats. Whoever Leaves an Aircraft With One of Them Can Join a Club, Which Gives a Tie to Its Members." },
+        .story = "Martin-Baker is a British company that has saved more than 7,700 lives with its seats. Whoever leaves an aircraft with one of them can join a club, which gives a tie to its members." },
     [TYPHOON_CANARDS] = { .name = "Canards", .note = "Small Wings in Front", .away = { 1.9f, 0.4f, -1.6f }, .pair = true,
-        .story = "They Push the Nose Up Instead of Pushing the Tail Down, and So They Also Help to Lift. After Landing They Point Down and Hold Back the Aircraft Like Two Hands in the Wind." },
+        .story = "They push the nose up instead of pushing the tail down, and so they also help to lift. After landing they point down and hold back the aircraft like two hands in the wind." },
     [TYPHOON_MISSILES] = { .name = "Missiles", .note = "AMRAAM and IRIS-T", .metal = true, .away = { 3.6f, -2.3f, -1.4f }, .pair = true,
-        .story = "The Four Long Ones Hide Half of Their Body in the Belly, Where They Disturb the Air Less. Each One Has Its Own Small Radar. The Short Ones Feel Heat and Turn Much More Tightly Than Any Aircraft." },
+        .story = "The four long ones hide half of their body in the belly, where they disturb the air less. Each one has its own small radar. The short ones feel heat and turn much more tightly than any aircraft." },
     [TYPHOON_TANKS] = { .name = "Drop Tanks", .note = "1,000 Liters Each", .away = { 2.6f, -2.0f, 1.8f }, .pair = true,
-        .story = "They Give One More Hour of Flight or the Trip to a Far Base. These Can Fly Faster Than Sound With the Aircraft, Something That Few Tanks Can Do." },
+        .story = "They give one more hour of flight or the trip to a far base. These can fly faster than sound with the aircraft, something that few tanks can do." },
     [TYPHOON_PODS] = { .name = "Wingtip Pods", .note = "The Ears of the Typhoon", .away = { 3.8f, 0, 0.4f }, .pair = true,
-        .story = "They Listen for the Radars of Others and Answer With False Echoes. The Right One Also Keeps Two Decoys on Long Cables, and a Missile That Arrives Prefers to Follow Them." },
+        .story = "They listen for the radars of others and answer with false echoes. The right one also keeps two decoys on long cables, and a missile that arrives prefers to follow them." },
     [TYPHOON_FLAPERONS] = { .name = "Flaperons", .note = "The Whole Rear Edge", .away = { 2.4f, 0, 2.0f }, .pair = true,
-        .story = "A Delta Wing Has No Tailplane, So Its Rear Edge Does the Job of the Flaps, the Ailerons and the Elevator. The Computer Moves the Four of Them a Little Many Times Per Second." },
+        .story = "A delta wing has no tailplane, so its rear edge does the job of the flaps, the ailerons and the elevator. The computer moves the four of them a little many times per second." },
     [TYPHOON_WINGS] = { .name = "Delta Wings", .note = "The Right One Comes From Spain", .away = { 2.4f, 0, 0 }, .pair = true,
-        .story = "Four Countries Share the Work. The Left Wing Comes From Italy and the Right One From Spain, and They Meet for the First Time on the Assembly Line. A Triangle Is Strong, Thin and Full of Fuel." },
+        .story = "Four countries share the work. The left wing comes from Italy and the right one from Spain, and they meet for the first time on the assembly line. A triangle is strong, thin and full of fuel." },
     [TYPHOON_FIN] = { .name = "Fin and Rudder", .note = "With the Cross of Saint Andrew", .away = { 0, 2.8f, 1.8f },
-        .story = "The Black Cross on White Marks the Military Aircraft of Spain Since 1936. At the Base, a Mouth Takes Cold Air for the Systems That Keep the Pilot and the Computers Fresh." },
+        .story = "The black cross on white marks the military aircraft of Spain since 1936. At the base, a mouth takes cold air for the systems that keep the pilot and the computers fresh." },
     [TYPHOON_INTAKE] = { .name = "Air Intake", .note = "It Looks Like a Smile", .side = SIDE_BACK, .away = { 0, -2.0f, -1.0f },
-        .story = "Its Lower Lip Opens a Little When the Aircraft Flies Slowly With the Nose High, and More Air Enters. A Wall in the Middle Divides It, So That a Problem in One Engine Does Not Reach the Other." },
+        .story = "Its lower lip opens a little when the aircraft flies slowly with the nose high, and more air enters. A wall in the middle divides it, so that a problem in one engine does not reach the other." },
     [TYPHOON_GEAR] = { .name = "Landing Gear", .note = "Made for Short Runways", .side = SIDE_LEVEL, .metal = true, .away = { 0, -3.6f, 0.4f },
-        .story = "With a Parachute at the Base of the Fin and Carbon Brakes, the Typhoon Stops in About 700 Meters. It Was Asked to Work From Damaged Bases, Where Only a Piece of the Runway Might Be Left." },
+        .story = "With a parachute at the base of the fin and carbon brakes, the Typhoon stops in about 700 meters. It was asked to work from damaged bases, where only a piece of the runway might be left." },
     [TYPHOON_GUN] = { .name = "Mauser Cannon", .note = "BK-27, One Barrel, 27 mm", .away = { 3.0f, 2.2f, -0.8f },
-        .story = "Its Drum Turns Like the One of a Revolver and It Fires 28 Shots Per Second. The United Kingdom Wanted to Save Money and Leave It Out, and Then Found Out That Removing Its Weight Would Cost Even More." },
+        .story = "Its drum turns like the one of a revolver and it fires 28 shots per second. The United Kingdom wanted to save money and leave it out, and then found out that removing its weight would cost even more." },
     [TYPHOON_ENGINES] = { .name = "Engines", .note = "Two Eurojet EJ200, 90 kN Each", .metal = true, .away = { 0, 0, 5.8f },
-        .story = "Each One Has a Third Fewer Parts Than the Engine of the Tornado, Which Is as Large, and Gives More Thrust. Without the Afterburner They Can Already Take the Typhoon Past the Speed of Sound." },
+        .story = "Each one has a third fewer parts than the engine of the Tornado, which is as large, and gives more thrust. Without the afterburner they can already take the Typhoon past the speed of sound." },
 };
 
 static const KitRule typhoonRules[] = {
@@ -67,7 +67,7 @@ static void AddTyphoonMachines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef typhoonKit = { .maker = "Germany, Italy, Spain and the United Kingdom", .firstFlight = "1994",
-    .story = "France Left the Project Because It Wanted a Smaller Aircraft for Its Carriers, and Made the Rafale. The Other Four Went on Together. The Typhoon Guards the Sky of Spain From Bases in Albacete, Gran Canaria and Seville.",
+    .story = "France left the project because it wanted a smaller aircraft for its carriers, and made the Rafale. The other four went on together. The Typhoon guards the sky of Spain from bases in Albacete, Gran Canaria and Seville.",
     .pieces = typhoonPieces, .pieceCount = TYPHOON_COUNT, .rules = typhoonRules, .ruleCount = COUNT_OF(typhoonRules), .cuts = { -6.75f }, .cutCount = 1, .frameGap = 0.85f, .openFrom = -6.0f, .openTo = -3.2f, .lining = { 158, 164, 92, 255 }, .addMachines = AddTyphoonMachines };
 
 // --- F-14 Tomcat -----------------------------------------------------------
@@ -76,37 +76,37 @@ enum { TOMCAT_FUSELAGE, TOMCAT_RADOME, TOMCAT_RADAR, TOMCAT_CANOPY, TOMCAT_SEATS
 
 static const PieceDef tomcatPieces[TOMCAT_COUNT] = {
     [TOMCAT_FUSELAGE] = { .name = "Fuselage", .note = "Two Engines Far Apart",
-        .story = "The Flat Space Between the Engines, Which the Crews Called the Tunnel, Gives a Good Part of the Lift. The Long Hook at the Back Catches a Steel Cable on the Deck and Stops the Aircraft in Two Seconds." },
+        .story = "The flat space between the engines, which the crews called the tunnel, gives a good part of the lift. The long hook at the back catches a steel cable on the deck and stops the aircraft in two seconds." },
     [TOMCAT_RADOME] = { .name = "Radome", .note = "The Largest Nose of a Fighter", .side = SIDE_BACK, .away = { 0, 0, -6.0f },
-        .story = "The Tomcat Was Designed Around the Radar That Goes in Here. On a Carrier It Folds Upward, Because the Elevators and the Hangar Have No Centimeter to Give Away." },
+        .story = "The Tomcat was designed around the radar that goes in here. On a carrier it folds upward, because the elevators and the hangar have no centimeter to give away." },
     [TOMCAT_RADAR] = { .name = "AWG-9 Radar", .note = "It Sees Over 150 km", .away = { 0, 0, -3.0f },
-        .story = "In 1973 One Tomcat Fired Six Missiles at Six Targets in 38 Seconds, More Than 80 km Away. Four of Them Hit. No Other Fighter of Its Time Could Guide More Than One of Them at Once." },
+        .story = "In 1973 one Tomcat fired six missiles at six targets in 38 seconds, more than 80 km away. Four of them hit. No other fighter of its time could guide more than one of them at once." },
     [TOMCAT_CANOPY] = { .name = "Canopy", .note = "For Two People", .away = { 0, 3.0f, -0.4f },
-        .story = "Both Seats Share One Long Window, and an Explosive Charge Throws It Away Before They Leave. The Film Top Gun Shows What May Happen When It Does Not Fly Far Enough." },
+        .story = "Both seats share one long window, and an explosive charge throws it away before they leave. The film Top Gun shows what may happen when it does not fly far enough." },
     [TOMCAT_SEATS] = { .name = "Ejection Seats", .note = "Pilot and Radar Officer", .away = { 0, 5.0f, 0.4f },
-        .story = "The Officer Behind Has No Controls to Fly. That Person Works the Radar, the Radio and the Navigation, and Looks Back in a Fight. The Rear Seat Goes Out First, So That the Fire of the Front One Does Not Burn It." },
+        .story = "The officer behind has no controls to fly. That person works the radar, the radio and the navigation, and looks back in a fight. The rear seat goes out first, so that the fire of the front one does not burn it." },
     [TOMCAT_WINGS] = { .name = "Swing Wings", .note = "From 20 to 68 Degrees", .away = { 4.0f, 0, 0 }, .pair = true,
-        .story = "Open They Land Slowly on a Ship, and Closed They Fly at Twice the Speed of Sound. A Computer Moves Them as the Speed Changes, and Its Chip Was One of the First Microprocessors. Its Designers Could Not Tell Anybody Until 1998." },
+        .story = "Open they land slowly on a ship, and closed they fly at twice the speed of sound. A computer moves them as the speed changes, and its chip was one of the first microprocessors. Its designers could not tell anybody until 1998." },
     [TOMCAT_FLAPS] = { .name = "Flaps", .note = "Almost the Whole Wing", .away = { 4.4f, 0, 2.6f }, .pair = true,
-        .story = "There Is No Room for Ailerons, Since the Flaps Take All of the Rear Edge. To Roll, Small Plates Rise Above One Wing, and at High Speed the Two Halves of the Tail Do It Alone." },
+        .story = "There is no room for ailerons, since the flaps take all of the rear edge. To roll, small plates rise above one wing, and at high speed the two halves of the tail do it alone." },
     [TOMCAT_FINS] = { .name = "Fins and Rudders", .note = "With a Famous Skull", .away = { 1.0f, 3.0f, 2.2f }, .pair = true,
-        .story = "Two Low Fins Fit Under the Roof of the Hangar of a Ship, and One Tall Fin Would Not. The Skull and the Crossed Bones Belong to the Jolly Rogers, a Squadron That Has Used Them Since 1943." },
+        .story = "Two low fins fit under the roof of the hangar of a ship, and one tall fin would not. The skull and the crossed bones belong to the Jolly Rogers, a squadron that has used them since 1943." },
     [TOMCAT_STABILATORS] = { .name = "Stabilators", .note = "They Also Roll the Aircraft", .away = { 2.6f, 0, 3.4f }, .pair = true,
-        .story = "They Were the First Part of a Production Aircraft Made With Fibers of Boron. The Material Is Stiff and Light, and So Expensive That Few Aircraft Have Used It Again." },
+        .story = "They were the first part of a production aircraft made with fibers of boron. The material is stiff and light, and so expensive that few aircraft have used it again." },
     [TOMCAT_PHOENIX] = { .name = "Phoenix Missiles", .note = "AIM-54, Four Meters Long", .metal = true, .away = { 0, -3.4f, -2.2f },
-        .story = "Each One Weighs 450 kg, Climbs Over 24 km High and Falls on a Target More Than 130 km Away. They Were Made to Stop Bombers Before Those Could Fire at the Fleet. Nobody Carried Anything Like Them." },
+        .story = "Each one weighs 450 kg, climbs over 24 km high and falls on a target more than 130 km away. They were made to stop bombers before those could fire at the fleet. Nobody carried anything like them." },
     [TOMCAT_MISSILES] = { .name = "Sparrow and Sidewinder", .note = "For the Shorter Distances", .metal = true, .away = { 3.0f, -1.8f, -2.4f }, .pair = true,
-        .story = "The Sparrow Follows the Echo of the Radar, So the Tomcat Must Keep Looking at the Target. The Sidewinder Follows Heat, and Once It Leaves, the Crew Can Forget It." },
+        .story = "The Sparrow follows the echo of the radar, so the Tomcat must keep looking at the target. The Sidewinder follows heat, and once it leaves, the crew can forget it." },
     [TOMCAT_INTAKES] = { .name = "Intakes and Nacelles", .note = "With Moving Ramps", .side = SIDE_BACK, .away = { 1.5f, -1.5f, 0.2f }, .pair = true,
-        .story = "An Engine Cannot Swallow Air That Arrives Faster Than Sound. Three Ramps on the Roof of Each Intake Move With the Speed, Slow the Air Down in Steps and Let the Rest Escape Above." },
+        .story = "An engine cannot swallow air that arrives faster than sound. Three ramps on the roof of each intake move with the speed, slow the air down in steps and let the rest escape above." },
     [TOMCAT_BOX] = { .name = "Wing Box", .note = "Titanium, Joined in a Vacuum", .metal = true, .away = { 0, 3.4f, 0.6f },
-        .story = "It Is the Bridge That Holds Both Wings by Their Two Big Bolts. Its 33 Parts of Titanium Were Welded With a Beam of Electrons, Inside a Chamber Without Air. It Survives When Other Parts Are Already Tired." },
+        .story = "It is the bridge that holds both wings by their two big bolts. Its 33 parts of titanium were welded with a beam of electrons, inside a chamber without air. It survives when other parts are already tired." },
     [TOMCAT_GEAR] = { .name = "Landing Gear", .note = "Made to Hit the Deck", .side = SIDE_LEVEL, .metal = true, .away = { 0, -4.4f, 1.0f },
-        .story = "Nobody Lands Softly on a Ship. The Legs Take a Fall of Seven Meters Per Second, Day After Day. A Bar in the Nose Leg Hooks to the Catapult, Which Throws 30 Tonnes to 250 km/h in Two Seconds." },
+        .story = "Nobody lands softly on a ship. The legs take a fall of seven meters per second, day after day. A bar in the nose leg hooks to the catapult, which throws 30 tonnes to 250 km/h in two seconds." },
     [TOMCAT_GUN] = { .name = "Vulcan Cannon", .note = "M61A1, 675 Rounds", .away = { -3.0f, 1.8f, -1.4f },
-        .story = "The Fighter Before This One, the Phantom, Was Born Without a Gun, Because Everybody Thought That Missiles Would Be Enough. The War in Vietnam Showed the Mistake, and the Tomcat Has One on the Left of Its Nose." },
+        .story = "The fighter before this one, the Phantom, was born without a gun, because everybody thought that missiles would be enough. The war in Vietnam showed the mistake, and the Tomcat has one on the left of its nose." },
     [TOMCAT_ENGINES] = { .name = "Engines", .note = "Two Pratt & Whitney TF30", .metal = true, .away = { 0, 0, 6.6f },
-        .story = "They Were Made for Another Aircraft and Did Not Like Quick Movements of the Throttle. The Secretary of the Navy Called It the Worst Match of an Engine and an Aircraft in Years. The Later F-14D Received Better Ones." },
+        .story = "They were made for another aircraft and did not like quick movements of the throttle. The Secretary of the Navy called it the worst match of an engine and an aircraft in years. The later F-14D received better ones." },
 };
 
 static const KitRule tomcatRules[] = {
@@ -149,7 +149,7 @@ static void AddTomcatMachines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef tomcatKit = { .maker = "Grumman, United States", .firstFlight = "1970",
-    .story = "The First One Crashed on Its Second Flight, and Both Men Escaped. The Navy Flew 632 of Them, Until 2006. Iran Bought 79 Before Its Revolution, and Kept Some in the Air for Decades by Making the Spare Parts Itself.",
+    .story = "The first one crashed on its second flight, and both men escaped. The Navy flew 632 of them, until 2006. Iran bought 79 before its revolution, and kept some in the air for decades by making the spare parts itself.",
     .pieces = tomcatPieces, .pieceCount = TOMCAT_COUNT, .rules = tomcatRules, .ruleCount = COUNT_OF(tomcatRules), .cuts = { -8.10f }, .cutCount = 1, .frameGap = 0.95f, .openFrom = -7.2f, .openTo = -3.4f, .lining = { 158, 164, 92, 255 }, .addMachines = AddTomcatMachines };
 
 // --- Su-47 Berkut ----------------------------------------------------------
@@ -158,33 +158,33 @@ enum { BERKUT_FUSELAGE, BERKUT_RADOME, BERKUT_CANOPY, BERKUT_SEAT, BERKUT_CANARD
 
 static const PieceDef berkutPieces[BERKUT_COUNT] = {
     [BERKUT_FUSELAGE] = { .name = "Fuselage", .note = "Aluminum, Titanium and Steel",
-        .story = "To Save Money, Sukhoi Took the Front of the Su-27 Family and Built the Rest Around It. The Money of the State Had Ended With the Soviet Union, and the Company Paid for the Aircraft Itself." },
+        .story = "To save money, Sukhoi took the front of the Su-27 family and built the rest around it. The money of the state had ended with the Soviet Union, and the company paid for the aircraft itself." },
     [BERKUT_RADOME] = { .name = "Radome", .note = "The Only White Part", .side = SIDE_BACK, .away = { 0, 0, -5.0f },
-        .story = "There Is Room Inside for a Radar, but This Aircraft Was Made to Try a Wing. The Long Tube Measures the Air Before the Nose Disturbs It, and Its Small Vanes Show the Angle of the Flight." },
+        .story = "There is room inside for a radar, but this aircraft was made to try a wing. The long tube measures the air before the nose disturbs it, and its small vanes show the angle of the flight." },
     [BERKUT_CANOPY] = { .name = "Canopy", .note = "The Same as on a Su-27", .away = { 0, 3.0f, -0.4f },
-        .story = "The Glass Ball in Front of It, a Little to the Right, Finds Other Aircraft by Their Heat. Igor Votintsev Sat Behind This Glass on the First Flight, on 25 September 1997." },
+        .story = "The glass ball in front of it, a little to the right, finds other aircraft by their heat. Igor Votintsev sat behind this glass on the first flight, on 25 September 1997." },
     [BERKUT_SEAT] = { .name = "Ejection Seat", .note = "Its Back Leans 30 Degrees", .away = { 0, 4.8f, 0.4f },
-        .story = "In a Turn at 9 g the Blood Weighs as Much as Iron and Leaves the Head. A Pilot Who Lies Back a Little Has the Heart Closer to the Eyes and Stays Awake for Longer." },
+        .story = "In a turn at 9 g the blood weighs as much as iron and leaves the head. A pilot who lies back a little has the heart closer to the eyes and stays awake for longer." },
     [BERKUT_CANARDS] = { .name = "Canards", .note = "The First of Three Surfaces", .away = { 2.4f, 0.4f, -1.6f }, .pair = true,
-        .story = "Canards, Wing and Tail Work Together, One Behind the Other. The Canards Move Whole, They Lift the Nose Without Pushing the Tail Down, and They Keep the Air Attached to the Root of the Wing." },
+        .story = "Canards, wing and tail work together, one behind the other. The canards move whole, they lift the nose without pushing the tail down, and they keep the air attached to the root of the wing." },
     [BERKUT_WINGS] = { .name = "Forward-Swept Wings", .note = "20 Degrees, the Other Way", .away = { 3.6f, 0, 0 }, .pair = true,
-        .story = "The Air Slides Toward the Body and Not Toward the Tips, So the Ailerons Work When Another Wing Has Already Stalled. But the Tips Want to Twist Until They Break. Layers of Carbon Fiber, Placed at an Angle, Twist Them Back." },
+        .story = "The air slides toward the body and not toward the tips, so the ailerons work when another wing has already stalled. But the tips want to twist until they break. Layers of carbon fiber, placed at an angle, twist them back." },
     [BERKUT_FLAPS] = { .name = "Flaps and Ailerons", .note = "Along the Whole Rear Edge", .away = { 4.0f, 0, 2.6f }, .pair = true,
-        .story = "In Most Aircraft the Tips Stall First and Take the Ailerons With Them. Here They Stall Last. The Berkut Could Point Its Nose Far Away From Its Path and Still Roll as the Pilot Wanted." },
+        .story = "In most aircraft the tips stall first and take the ailerons with them. Here they stall last. The Berkut could point its nose far away from its path and still roll as the pilot wanted." },
     [BERKUT_STABILATORS] = { .name = "Stabilators", .note = "Swept Like an Arrow", .away = { 2.6f, 0, 3.4f }, .pair = true,
-        .story = "They Are Small, Because the Canards Do Part of Their Work. They Move Whole and Can Also Turn One Against the Other, to Help the Aircraft Roll at High Speed." },
+        .story = "They are small, because the canards do part of their work. They move whole and can also turn one against the other, to help the aircraft roll at high speed." },
     [BERKUT_FINS] = { .name = "Fins and Rudders", .note = "They Lean Out", .away = { 1.0f, 3.0f, 2.2f }, .pair = true,
-        .story = "They Also Come From the Su-27, With the Tips in White. Leaning Them Out Sends the Echo of a Radar to Another Place, and It Keeps Them Away From the Whirls of the Canards." },
+        .story = "They also come from the Su-27, with the tips in white. Leaning them out sends the echo of a radar to another place, and it keeps them away from the whirls of the canards." },
     [BERKUT_INTAKES] = { .name = "Air Intakes", .note = "Hidden Below the Wing", .side = SIDE_BACK, .away = { 1.6f, -1.8f, -1.0f }, .pair = true,
-        .story = "They Have the Shape of a Quarter of a Circle and No Moving Ramps. The Tunnel Behind Them Bends Like an S, So a Radar Cannot See the Fast Blades of the Engine Through the Hole." },
+        .story = "They have the shape of a quarter of a circle and no moving ramps. The tunnel behind them bends like an S, so a radar cannot see the fast blades of the engine through the hole." },
     [BERKUT_BOOMS] = { .name = "Tail Booms", .note = "One Is Longer Than the Other", .away = { 1.4f, -0.4f, 4.6f }, .pair = true,
-        .story = "One Has Room for a Radar That Looks Back, and the Other for the Parachute That Brakes on the Runway. It Is One of the Few Aircraft in the World With a Different Tail on Each Side." },
+        .story = "One has room for a radar that looks back, and the other for the parachute that brakes on the runway. It is one of the few aircraft in the world with a different tail on each side." },
     [BERKUT_BAY] = { .name = "Weapons Bay", .note = "Tried Here for the Su-57", .metal = true, .away = { 0, -3.4f, -0.6f },
-        .story = "A Missile Under a Wing Shines on Any Radar. In 2006 and 2007 This Aircraft Opened and Closed the Doors of a Bay in Flight, to Learn How to Hide Them Inside the Next Fighter of Russia." },
+        .story = "A missile under a wing shines on any radar. In 2006 and 2007 this aircraft opened and closed the doors of a bay in flight, to learn how to hide them inside the next fighter of Russia." },
     [BERKUT_GEAR] = { .name = "Landing Gear", .note = "Borrowed From the Su-27", .side = SIDE_LEVEL, .metal = true, .away = { 0, -4.4f, 0.8f },
-        .story = "The Navy Wanted This Fighter for Its Carriers for a While, and Strong Legs Were Part of the Plan. They Fold Forward, So the Wind Helps to Open Them If the Hydraulics Fail." },
+        .story = "The navy wanted this fighter for its carriers for a while, and strong legs were part of the plan. They fold forward, so the wind helps to open them if the hydraulics fail." },
     [BERKUT_ENGINES] = { .name = "Engines", .note = "Two D-30F6, From the MiG-31", .metal = true, .away = { 0, 0, 6.4f },
-        .story = "Nobody Had Money for New Engines, So It Uses the Ones of the Fastest Fighter of Russia. Each One Pushes With 15 Tonnes. Their Family Began on an Airliner, the Tu-134." },
+        .story = "Nobody had money for new engines, so it uses the ones of the fastest fighter of Russia. Each one pushes with 15 tonnes. Their family began on an airliner, the Tu-134." },
 };
 
 static const KitRule berkutRules[] = {
@@ -229,7 +229,7 @@ static void AddBerkutMachines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef berkutKit = { .maker = "Sukhoi, Russia", .firstFlight = "1997",
-    .story = "Berkut Means Golden Eagle. Only One Was Built, With the Number 01. Its Wing Shines Near the Speed of Sound, but a Normal One Is Better Above It, and the Su-57 Took Its Place. It Showed Itself Again at an Air Show in 2019.",
+    .story = "Berkut means golden eagle. Only one was built, with the number 01. Its wing shines near the speed of sound, but a normal one is better above it, and the Su-57 took its place. It showed itself again at an air show in 2019.",
     .pieces = berkutPieces, .pieceCount = BERKUT_COUNT, .rules = berkutRules, .ruleCount = COUNT_OF(berkutRules), .cuts = { -11.60f }, .cutCount = 1, .frameGap = 0.95f, .openFrom = -10.4f, .openTo = -7.6f, .lining = { 128, 150, 142, 255 }, .addMachines = AddBerkutMachines };
 
 // --- B-2 Spirit ------------------------------------------------------------
@@ -238,29 +238,29 @@ enum { B2_BODY, B2_COCKPIT, B2_SEATS, B2_RADAR, B2_COVERS, B2_ENGINES, B2_RUDDER
 
 static const PieceDef b2Pieces[B2_COUNT] = {
     [B2_BODY] = { .name = "Center Body", .note = "No Tail and No Straight Corners",
-        .story = "A Radar Sees Best What Reflects Like a Mirror. Here Every Edge Runs in One of a Few Directions and Every Surface Bends, So the Waves Go Somewhere Else. On a Screen, the Whole Bomber Looks as Small as a Bird." },
+        .story = "A radar sees best what reflects like a mirror. Here every edge runs in one of a few directions and every surface bends, so the waves go somewhere else. On a screen, the whole bomber looks as small as a bird." },
     [B2_COCKPIT] = { .name = "Cockpit Section", .note = "Four Large Windows", .side = SIDE_BACK, .away = { 0, 1.2f, -5.2f },
-        .story = "The Windows Look Small Only Because the Aircraft Is So Large. Thin Metal in the Glass Stops the Radar, Which Would Otherwise Find the Many Corners of the Cockpit." },
+        .story = "The windows look small only because the aircraft is so large. Thin metal in the glass stops the radar, which would otherwise find the many corners of the cockpit." },
     [B2_SEATS] = { .name = "Crew Seats", .note = "For Pilot and Mission Commander", .away = { 0, 5.4f, -3.6f },
-        .story = "Two People Fly Missions That Last More Than a Day. In 2001 One Crew Spent 44 Hours in the Air. Behind the Seats There Is Room to Lie Down, a Toilet and a Small Oven." },
+        .story = "Two people fly missions that last more than a day. In 2001 one crew spent 44 hours in the air. Behind the seats there is room to lie down, a toilet and a small oven." },
     [B2_RADAR] = { .name = "Hidden Radar", .note = "AN/APQ-181, One on Each Side", .away = { 2.2f, 0.4f, -4.8f }, .pair = true,
-        .story = "Its Two Flat Antennas Hide Behind the Front Edge. They Look at the Ground in Short Bursts That Are Hard to Notice, and Draw a Map to Avoid the Mountains and Find the Target." },
+        .story = "Its two flat antennas hide behind the front edge. They look at the ground in short bursts that are hard to notice, and draw a map to avoid the mountains and find the target." },
     [B2_COVERS] = { .name = "Engine Covers", .note = "Air Enters Above the Wing", .away = { 3.0f, 3.2f, 0 }, .pair = true,
-        .story = "The Mouth Has Teeth, and Its Channel Bends Like an S, So Nobody Can See the Engines From the Front. The Gas Leaves Over a Wide Plate and Cools Down Before a Sensor Below Could Notice Its Heat." },
+        .story = "The mouth has teeth, and its channel bends like an S, so nobody can see the engines from the front. The gas leaves over a wide plate and cools down before a sensor below could notice its heat." },
     [B2_ENGINES] = { .name = "Engines", .note = "Four General Electric F118", .metal = true, .away = { 5.4f, 2.4f, 5.8f }, .pair = true,
-        .story = "They Come From the Same Family as the One of the F-16, but Without an Afterburner, Because Its Flame Would Give the Bomber Away. A B-2 Never Flies Faster Than Sound, and It Does Not Need To." },
+        .story = "They come from the same family as the one of the F-16, but without an afterburner, because its flame would give the bomber away. A B-2 never flies faster than sound, and it does not need to." },
     [B2_RUDDERS] = { .name = "Split Rudders", .note = "They Open Like a Mouth", .away = { 6.4f, 0, 4.0f }, .pair = true,
-        .story = "Without a Fin, Something Has to Turn the Nose. Each of These Splits Into Two Plates That Brake on One Side, and the Aircraft Turns Toward Them. When Both Open, They Slow It Down for Landing." },
+        .story = "Without a fin, something has to turn the nose. Each of these splits into two plates that brake on one side, and the aircraft turns toward them. When both open, they slow it down for landing." },
     [B2_ELEVONS] = { .name = "Elevons", .note = "Along the Teeth of the Rear Edge", .away = { 4.2f, 0, 4.8f }, .pair = true,
-        .story = "They Climb, Dive and Roll the Aircraft at the Same Time. A Flying Wing Is Hard to Hold, and in 1949 a Crew Could Barely Do It With the YB-49. Computers Finally Solved the Problem." },
+        .story = "They climb, dive and roll the aircraft at the same time. A flying wing is hard to hold, and in 1949 a crew could barely do it with the YB-49. Computers finally solved the problem." },
     [B2_WINGS] = { .name = "Wings", .note = "Span of 52.4 Meters", .away = { 4.2f, 0, 0 }, .pair = true,
-        .story = "Jack Northrop Dreamed of an Aircraft That Was Only a Wing, and Saw His Own Cancelled. In 1980, Old and Ill, He Received Permission to See a Secret Model of the B-2. Its Span Is the One of His Last Wing." },
+        .story = "Jack Northrop dreamed of an aircraft that was only a wing, and saw his own cancelled. In 1980, old and ill, he received permission to see a secret model of the B-2. Its span is the one of his last wing." },
     [B2_TAIL] = { .name = "Beaver Tail", .note = "A Tail That Calms the Flight", .side = SIDE_BACK, .away = { 0, 0, 5.4f },
-        .story = "The Point in the Middle Also Moves. When the Bomber Flies Low and the Air Is Rough, It Answers Each Gust by Itself, and the Crew Does Not Get Tired So Soon." },
+        .story = "The point in the middle also moves. When the bomber flies low and the air is rough, it answers each gust by itself, and the crew does not get tired so soon." },
     [B2_LAUNCHERS] = { .name = "Rotary Launchers", .note = "Eight Weapons on Each One", .metal = true, .away = { 0, -3.4f, 0 },
-        .story = "They Turn Like the Drum of a Revolver and Bring the Next Weapon to the Door. Everything Travels Inside, Since Anything Below the Wing Would Shine on a Radar. The Doors Open for a Few Seconds Only." },
+        .story = "They turn like the drum of a revolver and bring the next weapon to the door. Everything travels inside, since anything below the wing would shine on a radar. The doors open for a few seconds only." },
     [B2_GEAR] = { .name = "Landing Gear", .note = "From an Airliner", .side = SIDE_LEVEL, .metal = true, .away = { 0, -5.6f, 0 },
-        .story = "To Save Time and Money, Its Legs Come From the Design of the Boeing 757 and 767. The Doors Have Teeth on Their Edges Too, So That Their Gaps Do Not Reflect a Radar." },
+        .story = "To save time and money, its legs come from the design of the Boeing 757 and 767. The doors have teeth on their edges too, so that their gaps do not reflect a radar." },
 };
 
 static const KitRule b2Rules[] = {
@@ -289,7 +289,7 @@ static void AddB2Machines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef b2Kit = { .maker = "Northrop, United States", .firstFlight = "1989",
-    .story = "Only 21 Left the Factory, and With All the Research Each One Cost About Two Billion Dollars. They Sleep in Hangars With Cooled Air to Protect Their Skin. Nearly All of Them Carry the Name of a State, and This One Got the Name of the Whole Country.",
+    .story = "Only 21 left the factory, and with all the research each one cost about two billion dollars. They sleep in hangars with cooled air to protect their skin. Nearly all of them carry the name of a state, and this one got the name of the whole country.",
     .pieces = b2Pieces, .pieceCount = B2_COUNT, .rules = b2Rules, .ruleCount = COUNT_OF(b2Rules), .cuts = { -5.0f, 5.6f }, .cutCount = 2, .frameGap = 1.2f, .openFrom = -99.0f, .openTo = -98.0f, .lining = { 122, 130, 96, 255 }, .addMachines = AddB2Machines };
 
 // --- Dassault Falcon 900 ---------------------------------------------------
@@ -298,37 +298,37 @@ enum { FALCON_CABIN, FALCON_RADOME, FALCON_RADAR, FALCON_COCKPIT, FALCON_AILERON
 
 static const PieceDef falconPieces[FALCON_COUNT] = {
     [FALCON_CABIN] = { .name = "Fuselage", .note = "Twelve Windows on Each Side",
-        .story = "Dassault Took the Falcon 50, Made the Cabin Longer and Wider and Kept the Three Engines. Up to 19 People Fit Inside, but Most Owners Prefer a Dozen Armchairs and a Sofa." },
+        .story = "Dassault took the Falcon 50, made the cabin longer and wider and kept the three engines. Up to 19 people fit inside, but most owners prefer a dozen armchairs and a sofa." },
     [FALCON_RADOME] = { .name = "Radome", .note = "The Radar Looks Through It", .side = SIDE_BACK, .away = { 0, 0, -4.4f },
-        .story = "Metal Would Stop the Waves of the Radar, So the Tip of the Nose Is a Shell of Fiber. The Small Bent Tubes Behind It Measure the Speed." },
+        .story = "Metal would stop the waves of the radar, so the tip of the nose is a shell of fiber. The small bent tubes behind it measure the speed." },
     [FALCON_RADAR] = { .name = "Weather Radar", .note = "It Draws the Rain Ahead", .away = { 0, 0, -2.4f },
-        .story = "Drops of Water Send Back an Echo, and the Screen Shows Them in Green, Yellow and Red. A Small Aircraft Feels a Storm More Than an Airliner, So Its Pilots Look at This Picture Often." },
+        .story = "Drops of water send back an echo, and the screen shows them in green, yellow and red. A small aircraft feels a storm more than an airliner, so its pilots look at this picture often." },
     [FALCON_COCKPIT] = { .name = "Cockpit Section", .note = "Two Pilots", .side = SIDE_BACK, .away = { 0, 0, -2.0f },
-        .story = "Dassault Also Makes the Mirage and the Rafale, and Its Test Pilots Fly Both Families. That Is Why a Falcon Answers to the Hand More Like a Fighter Than Like an Airliner." },
+        .story = "Dassault also makes the Mirage and the Rafale, and its test pilots fly both families. That is why a Falcon answers to the hand more like a fighter than like an airliner." },
     [FALCON_AILERONS] = { .name = "Ailerons", .note = "Hydraulics Move Them", .away = { 3.4f, 0, 2.4f }, .pair = true,
-        .story = "In Most Business Jets of Its Time the Pilot Moved Them With the Arms, Through Cables. Here Hydraulics Do It, as in a Fighter, and a Spring Gives Back to the Hand the Feeling of the Air." },
+        .story = "In most business jets of its time the pilot moved them with the arms, through cables. Here hydraulics do it, as in a fighter, and a spring gives back to the hand the feeling of the air." },
     [FALCON_FLAPS] = { .name = "Flaps", .note = "With Slats in Front of the Wing", .away = { 2.6f, 0, 3.4f }, .pair = true,
-        .story = "The Slats Open in Front and the Flaps Behind, and the Falcon Can Land as Slowly as a Propeller Aircraft. Many Small Airports Near a City Are Open to It and Closed to an Airliner." },
+        .story = "The slats open in front and the flaps behind, and the Falcon can land as slowly as a propeller aircraft. Many small airports near a city are open to it and closed to an airliner." },
     [FALCON_WINGS] = { .name = "Wings", .note = "Swept Like the One of a Fighter", .away = { 3.0f, 0, 0 }, .pair = true,
-        .story = "The Angle Changes After the First Third. The Inner Part Is Deep and Carries the Wheels and Much of the Fuel, and the Outer One Is Thin and Fast. The Spanish Roundel Is on the Left Above and on the Right Below." },
+        .story = "The angle changes after the first third. The inner part is deep and carries the wheels and much of the fuel, and the outer one is thin and fast. The Spanish roundel is on the left above and on the right below." },
     [FALCON_NACELLES] = { .name = "Nacelles", .note = "They Open Like a Book", .side = SIDE_BACK, .away = { 2.2f, 0.4f, -0.6f }, .pair = true,
-        .story = "With the Engines Behind the Cabin, the Noise Stays Behind Too. It Also Leaves the Wing Clean and the Stairs Short, So the Aircraft Needs No Help at an Airport to Let Its Passengers Out." },
+        .story = "With the engines behind the cabin, the noise stays behind too. It also leaves the wing clean and the stairs short, so the aircraft needs no help at an airport to let its passengers out." },
     [FALCON_ENGINES] = { .name = "Side Engines", .note = "Garrett TFE731, With a Gear", .metal = true, .away = { 3.4f, 1.0f, 1.8f }, .pair = true,
-        .story = "A Turbine Likes to Turn Fast and a Fan Likes to Turn Slowly. A Set of Gears Between Them Lets Each One Have What It Wants. The Airbus A320 Waited Until 2016 to Use the Same Idea." },
+        .story = "A turbine likes to turn fast and a fan likes to turn slowly. A set of gears between them lets each one have what it wants. The Airbus A320 waited until 2016 to use the same idea." },
     [FALCON_DUCT] = { .name = "S-Duct", .note = "Air for the Third Engine", .side = SIDE_BACK, .away = { 0, 2.6f, -0.4f },
-        .story = "The Air Enters Above the Cabin and Goes Down in the Shape of an S to the Engine in the Tail. A Fin With an Engine in the Middle Would Be Heavier. The Boeing 727 and the TriStar Did the Same." },
+        .story = "The air enters above the cabin and goes down in the shape of an S to the engine in the tail. A fin with an engine in the middle would be heavier. The Boeing 727 and the TriStar did the same." },
     [FALCON_CENTER] = { .name = "Center Engine", .note = "The Same as the Other Two", .metal = true, .away = { 0, -1.2f, 4.6f },
-        .story = "With Two Engines, an Aircraft Had to Stay Near an Airport in Case One Failed. With Three, a Falcon Could Cross the Ocean in a Straight Line, and It Can Take Off With Two From a Shorter Runway." },
+        .story = "With two engines, an aircraft had to stay near an airport in case one failed. With three, a Falcon could cross the ocean in a straight line, and it can take off with two from a shorter runway." },
     [FALCON_FIN] = { .name = "Fin and Rudder", .note = "With the Cross of Saint Andrew", .away = { 0, 2.8f, 1.8f },
-        .story = "The Black Cross on the Rudder Marks the Military Aircraft of Spain. The Five Falcon 900 of the 45th Wing Carry the King, the Prime Minister and the Government, From the Base of Torrejon." },
+        .story = "The black cross on the rudder marks the military aircraft of Spain. The five Falcon 900 of the 45th Wing carry the king, the prime minister and the government, from the base of Torrejon." },
     [FALCON_TAILPLANE] = { .name = "Tailplane", .note = "It Points Down", .away = { 0, 3.4f, 3.8f },
-        .story = "It Crosses the Fin in the Middle, Away From the Hot Air of the Engines. The Tips Hang Lower Than the Root, a Habit of the House That the Falcons Have Kept for Decades." },
+        .story = "It crosses the fin in the middle, away from the hot air of the engines. The tips hang lower than the root, a habit of the house that the Falcons have kept for decades." },
     [FALCON_REAR] = { .name = "Rear Fuselage", .note = "It Holds Three Engines", .away = { 0, 0, 3.0f },
-        .story = "Three Engines, a Fin and a Tailplane Hang From This Short Piece. A Small Turbine Inside It Gives Light and Cold Air on the Ground, So the Aircraft Can Wait for Its Passengers Anywhere." },
+        .story = "Three engines, a fin and a tailplane hang from this short piece. A small turbine inside it gives light and cold air on the ground, so the aircraft can wait for its passengers anywhere." },
     [FALCON_GEAR] = { .name = "Landing Gear", .note = "Two Wheels on Each Leg", .side = SIDE_LEVEL, .metal = true, .away = { 0, -3.4f, 0 },
-        .story = "The Main Legs Fold Toward the Middle, Into the Bulge Below the Wing. On the First Trip to the United States, in 1985, the Prototype Flew From Paris to Little Rock Without a Stop." },
+        .story = "The main legs fold toward the middle, into the bulge below the wing. On the first trip to the United States, in 1985, the prototype flew from Paris to Little Rock without a stop." },
     [FALCON_SEATS] = { .name = "Cabin Seats", .note = "Armchairs That Face Each Other", .side = SIDE_LEVEL, .away = { 0, 5.2f, 0 },
-        .story = "The Cabin Has a Zone to Work, One to Eat and One to Sleep. Nobody Chooses a Seat by Its Number. The Air Is Renewed Every Few Minutes and Everything Can Be Changed, Also the Color of the Carpet." },
+        .story = "The cabin has a zone to work, one to eat and one to sleep. Nobody chooses a seat by its number. The air is renewed every few minutes and everything can be changed, also the color of the carpet." },
 };
 
 static const KitRule falconRules[] = {
@@ -366,7 +366,7 @@ static void AddFalconMachines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef falconKit = { .maker = "Dassault, France", .firstFlight = "1984",
-    .story = "The Maker of the Mirage Also Builds Aircraft for Presidents and Companies, and Over 500 of This One Have Left Its Factory. This Is One of the Five That Carry the Government of Spain.",
+    .story = "The maker of the Mirage also builds aircraft for presidents and companies, and over 500 of this one have left its factory. This is one of the five that carry the government of Spain.",
     .pieces = falconPieces, .pieceCount = FALCON_COUNT, .rules = falconRules, .ruleCount = COUNT_OF(falconRules), .cuts = { -8.95f, -6.62f, 4.65f }, .cutCount = 3, .frameGap = 0.75f, .openFrom = -99.0f, .openTo = -98.0f, .lining = { 158, 164, 92, 255 }, .addMachines = AddFalconMachines };
 
 // --- Concorde --------------------------------------------------------------
@@ -375,31 +375,31 @@ enum { CONCORDE_CABIN, CONCORDE_NOSE, CONCORDE_RADAR, CONCORDE_COCKPIT, CONCORDE
 
 static const PieceDef concordePieces[CONCORDE_COUNT] = {
     [CONCORDE_CABIN] = { .name = "Fuselage", .note = "It Grows in Flight",
-        .story = "At Twice the Speed of Sound the Air Heats the Skin to More Than 90 Degrees, and the Aircraft Becomes Some 20 Centimeters Longer. A Gap Opened Next to the Engineer, and on Their Last Flights Some of Them Left a Cap in It." },
+        .story = "At twice the speed of sound the air heats the skin to more than 90 degrees, and the aircraft becomes some 20 centimeters longer. A gap opened next to the engineer, and on their last flights some of them left a cap in it." },
     [CONCORDE_NOSE] = { .name = "Droop Nose", .note = "12.5 Degrees Down to Land", .side = SIDE_BACK, .away = { 0, 0, -8.0f },
-        .story = "A Delta Wing Lands With the Nose So High That It Hides the Runway. The Solution Was to Bend the Nose. A Glass Visor Rises in Front of the Windows for the Fast Part of the Trip and Takes the Heat." },
+        .story = "A delta wing lands with the nose so high that it hides the runway. The solution was to bend the nose. A glass visor rises in front of the windows for the fast part of the trip and takes the heat." },
     [CONCORDE_RADAR] = { .name = "Weather Radar", .note = "To See the Storms Below", .away = { 0, 0, -4.8f },
-        .story = "Concorde Flew Up to 18 km High, Above Nearly All the Clouds, and the Sky Looked Dark Blue at Noon. The Radar Was More Useful on the Way Up and on the Way Down." },
+        .story = "Concorde flew up to 18 km high, above nearly all the clouds, and the sky looked dark blue at noon. The radar was more useful on the way up and on the way down." },
     [CONCORDE_COCKPIT] = { .name = "Cockpit Section", .note = "Two Pilots and an Engineer", .side = SIDE_BACK, .away = { 0, 0, -3.0f },
-        .story = "The Engineer Sat Sideways, in Front of a Wall of Dials, and Moved the Fuel and the Doors of the Intakes. There Were More People Who Had Been in Space Than People With a License to Fly Concorde." },
+        .story = "The engineer sat sideways, in front of a wall of dials, and moved the fuel and the doors of the intakes. There were more people who had been in space than people with a license to fly Concorde." },
     [CONCORDE_ELEVONS] = { .name = "Elevons", .note = "Six Along the Rear Edge", .away = { 5.4f, 0, 5.0f }, .pair = true,
-        .story = "They Replace the Elevator, the Ailerons and the Flaps. The Orders of the Pilots Traveled by Wire in 1969, Almost 20 Years Before Any Other Airliner Did It." },
+        .story = "They replace the elevator, the ailerons and the flaps. The orders of the pilots traveled by wire in 1969, almost 20 years before any other airliner did it." },
     [CONCORDE_WINGS] = { .name = "Ogival Wings", .note = "A Curve Between Slow and Fast", .away = { 5.4f, 0, 0 }, .pair = true,
-        .story = "It Took Over 5,000 Hours in the Wind Tunnels to Find This Curve. At Low Speed the Front Edge Makes a Whirl Above the Wing That Sucks It Up, and So It Lands Without Flaps." },
+        .story = "It took over 5,000 hours in the wind tunnels to find this curve. At low speed the front edge makes a whirl above the wing that sucks it up, and so it lands without flaps." },
     [CONCORDE_BOXES] = { .name = "Engine Boxes", .note = "From Mach 2 to Mach 0.5", .side = SIDE_BACK, .away = { 5.0f, -3.6f, -1.0f }, .pair = true,
-        .story = "In Less Than Five Meters, the Ramps Inside Slow the Air Down From Twice to Half the Speed of Sound. The Air Pushes the Walls Forward as It Stops, and This Gives Most of the Thrust in Cruise." },
+        .story = "In less than five meters, the ramps inside slow the air down from twice to half the speed of sound. The air pushes the walls forward as it stops, and this gives most of the thrust in cruise." },
     [CONCORDE_ENGINES] = { .name = "Olympus Engines", .note = "Four, of 169 kN Each", .metal = true, .away = { 5.0f, -3.6f, 10.0f }, .pair = true,
-        .story = "Their Grandfather Moved the Vulcan Bomber. They Are the Only Engines of an Airliner With an Afterburner That Worked Every Day, for the Takeoff and to Pass the Speed of Sound. Standing in Line They Burned Two Tonnes of Fuel." },
+        .story = "Their grandfather moved the Vulcan bomber. They are the only engines of an airliner with an afterburner that worked every day, for the takeoff and to pass the speed of sound. Standing in line they burned two tonnes of fuel." },
     [CONCORDE_FIN] = { .name = "Fin and Rudder", .note = "Two Rudders, One Above the Other", .away = { 0, 4.6f, 3.4f },
-        .story = "A Pair of Systems Moves Each Half, So One Can Fail. At the End of the 1980s Some of the Panels Got Lost in Flight, and the Aircraft Landed Without Any Problem. Passengers Noticed Little More Than a Shake." },
+        .story = "A pair of systems moves each half, so one can fail. At the end of the 1980s some of the panels got lost in flight, and the aircraft landed without any problem. Passengers noticed little more than a shake." },
     [CONCORDE_TAIL] = { .name = "Rear Fuselage", .note = "With a Small Wheel Below", .away = { 0, 0, 5.4f },
-        .story = "The Nose Rises So Much on Takeoff That the Tail Could Touch the Ground. A Wheel Protects It. This Is Also the Place of the Tank That Balances the Aircraft in the Fast Part of the Flight." },
+        .story = "The nose rises so much on takeoff that the tail could touch the ground. A wheel protects it. This is also the place of the tank that balances the aircraft in the fast part of the flight." },
     [CONCORDE_TANKS] = { .name = "Balance Tanks", .note = "33 Tonnes of Moving Fuel", .away = { 0, 4.8f, 0 },
-        .story = "Above the Speed of Sound the Lift Moves Back and the Nose Wants to Fall. Another Aircraft Would Correct It With the Tail and Lose Speed. Concorde Pumped Its Fuel to the Back, and Before Landing It Pumped It Forward Again." },
+        .story = "Above the speed of sound the lift moves back and the nose wants to fall. Another aircraft would correct it with the tail and lose speed. Concorde pumped its fuel to the back, and before landing it pumped it forward again." },
     [CONCORDE_GEAR] = { .name = "Landing Gear", .note = "Tall Legs and Carbon Brakes", .side = SIDE_LEVEL, .metal = true, .away = { 0, -6.0f, 0 },
-        .story = "It Takes Off at 400 km/h, So Its Tires Suffer More Than Any Others. In the Year 2000 a Strip of Metal on the Runway Cut One of Them in Paris, a Piece Hit a Tank, and 113 People Died. It Flew Again, but Only Until 2003." },
+        .story = "It takes off at 400 km/h, so its tires suffer more than any others. In the year 2000 a strip of metal on the runway cut one of them in Paris, a piece hit a tank, and 113 people died. It flew again, but only until 2003." },
     [CONCORDE_SEATS] = { .name = "Cabin Seats", .note = "One Hundred, Two and Two", .side = SIDE_LEVEL, .away = { 0, 8.6f, 0 },
-        .story = "The Cabin Was as Narrow as the One of a Bus and the Windows as Small as a Passport. In Exchange, the Passengers Arrived in New York Earlier Than They Had Left Paris, by the Clock on the Wall." },
+        .story = "The cabin was as narrow as the one of a bus and the windows as small as a passport. In exchange, the passengers arrived in New York earlier than they had left Paris, by the clock on the wall." },
 };
 
 static const KitRule concordeRules[] = {
@@ -440,7 +440,7 @@ static void AddConcordeMachines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef concordeKit = { .maker = "France and the United Kingdom", .firstFlight = "1969",
-    .story = "Its Name Means Agreement, Although Both Countries Argued for Years About the Last Letter. Only 20 Were Built. In 1996 One Went From New York to London in 2 Hours, 52 Minutes and 59 Seconds, and No Airliner Has Done It Again.",
+    .story = "Its name means agreement, although both countries argued for years about the last letter. Only 20 were built. In 1996 one went from New York to London in 2 hours, 52 minutes and 59 seconds, and no airliner has done it again.",
     .pieces = concordePieces, .pieceCount = CONCORDE_COUNT, .rules = concordeRules, .ruleCount = COUNT_OF(concordeRules), .cuts = { -22.05f, 13.9f }, .cutCount = 2, .frameGap = 1.8f, .openFrom = -99.0f, .openTo = -98.0f, .lining = { 158, 164, 92, 255 }, .addMachines = AddConcordeMachines };
 
 // --- Tupolev Tu-144 --------------------------------------------------------
@@ -449,33 +449,33 @@ enum { TU144_CABIN, TU144_NOSE, TU144_RADAR, TU144_COCKPIT, TU144_CANARDS, TU144
 
 static const PieceDef tu144Pieces[TU144_COUNT] = {
     [TU144_CABIN] = { .name = "Fuselage", .note = "Longer and Wider Than Concorde",
-        .story = "Most of It Is Aluminum, Which Gets Soft With Heat, and So Mach 2.2 Was the Limit. The Air That Had Cooled the Cabin Then Ran Between the Walls to Cool the Skin, and It Made a Lot of Noise." },
+        .story = "Most of it is aluminum, which gets soft with heat, and so Mach 2.2 was the limit. The air that had cooled the cabin then ran between the walls to cool the skin, and it made a lot of noise." },
     [TU144_NOSE] = { .name = "Droop Nose", .note = "12 Degrees Down to Land", .side = SIDE_BACK, .away = { 0, 0, -8.0f },
-        .story = "It Bends for the Same Reason as the One of Concorde. In Cruise It Hides the Windshield, and the Pilots See the Sky Only Through Small Windows on the Sides." },
+        .story = "It bends for the same reason as the one of Concorde. In cruise it hides the windshield, and the pilots see the sky only through small windows on the sides." },
     [TU144_RADAR] = { .name = "Radar", .note = "For Weather and Maps", .away = { 0, 0, -4.8f },
-        .story = "Its Only Route Went From Moscow to Alma-Ata, Some 3,100 km Over Forests, Steppe and Desert. Few People Live There, So the Boom Bothered Almost Nobody." },
+        .story = "Its only route went from Moscow to Alma-Ata, some 3,100 km over forests, steppe and desert. Few people live there, so the boom bothered almost nobody." },
     [TU144_COCKPIT] = { .name = "Cockpit Section", .note = "Two Pilots and an Engineer", .side = SIDE_BACK, .away = { 0, 0, -3.0f },
-        .story = "The First Prototype Had Ejection Seats for Its Crew, Something Very Rare in an Airliner. They Took Off on the Last Day of 1968 and Won the Race Against Concorde by Two Months." },
+        .story = "The first prototype had ejection seats for its crew, something very rare in an airliner. They took off on the last day of 1968 and won the race against Concorde by two months." },
     [TU144_CANARDS] = { .name = "Mustache Canards", .note = "They Open Only to Land", .away = { 3.4f, 2.6f, -1.0f }, .pair = true,
-        .story = "When the Elevons Go Down to Lift More, the Nose Falls. These Small Wings With Slots Hold It Up, and the Aircraft Can Land More Slowly. After That They Fold Back Into the Roof, Like a Mustache Under a Scarf." },
+        .story = "When the elevons go down to lift more, the nose falls. These small wings with slots hold it up, and the aircraft can land more slowly. After that they fold back into the roof, like a mustache under a scarf." },
     [TU144_ELEVONS] = { .name = "Elevons", .note = "Eight, Made of Titanium", .away = { 5.8f, 0, 5.0f }, .pair = true,
-        .story = "They Do the Work of the Elevator and of the Ailerons. Two Motors in a Long Cover Move Each One, and the Aircraft Can Fly Home If One of Them Stops." },
+        .story = "They do the work of the elevator and of the ailerons. Two motors in a long cover move each one, and the aircraft can fly home if one of them stops." },
     [TU144_WINGS] = { .name = "Double Delta Wings", .note = "Two Angles, 76 and 57 Degrees", .away = { 5.8f, 0, 0 }, .pair = true,
-        .story = "Close to the Body the Wing Is Sharp for the Fast Flight, and Farther Out It Opens for the Slow One. The Prototype Had a Curve Like the One of Concorde. This Shape Came Later, and It Works Better." },
+        .story = "Close to the body the wing is sharp for the fast flight, and farther out it opens for the slow one. The prototype had a curve like the one of Concorde. This shape came later, and it works better." },
     [TU144_BOXES] = { .name = "Engine Boxes", .note = "Moving Ramps Slow Down the Air", .side = SIDE_BACK, .away = { 3.2f, -4.2f, -1.0f }, .pair = true,
-        .story = "On the Prototype the Four Engines Were Together in the Middle, and the Heat Punished the Tail. The Next Ones Moved Them Apart. The Main Wheels Fold Into the Narrow Space Between Two of Them." },
+        .story = "On the prototype the four engines were together in the middle, and the heat punished the tail. The next ones moved them apart. The main wheels fold into the narrow space between two of them." },
     [TU144_ENGINES] = { .name = "Kolesov Engines", .note = "Four RD-36-51, 200 kN Each", .metal = true, .away = { 3.2f, -4.2f, 10.0f }, .pair = true,
-        .story = "The First Ones Needed the Afterburner All the Time to Stay at Mach 2 and Drank Too Much. These Do Without It. A Cone in the Middle of the Nozzle Moves and Changes the Size of the Hole." },
+        .story = "The first ones needed the afterburner all the time to stay at Mach 2 and drank too much. These do without it. A cone in the middle of the nozzle moves and changes the size of the hole." },
     [TU144_FIN] = { .name = "Fin and Rudder", .note = "Two Rudders, One Above the Other", .away = { 0, 5.0f, 3.4f },
-        .story = "CCCP Is How SSSR Looks in Russian Letters, the Initials of the Soviet Union. This One, Number 77115, Was the Last to Be Finished, and It Lives at the Airfield of Zhukovsky." },
+        .story = "CCCP is how SSSR looks in Russian letters, the initials of the Soviet Union. This one, number 77115, was the last to be finished, and it lives at the airfield of Zhukovsky." },
     [TU144_TAIL] = { .name = "Rear Fuselage", .note = "With Tanks for the Balance", .away = { 0, 0, 5.8f },
-        .story = "Past the Speed of Sound the Lift Moves Back, and Pumps Send Fuel to the Tail to Follow It. NASA Rented a Tu-144 in the 1990s as a Laboratory, 20 Years After Its Last Passengers." },
+        .story = "Past the speed of sound the lift moves back, and pumps send fuel to the tail to follow it. NASA rented a Tu-144 in the 1990s as a laboratory, 20 years after its last passengers." },
     [TU144_PARACHUTE] = { .name = "Parachute", .note = "To Stop on the Runway", .away = { 0, -2.4f, 9.4f },
-        .story = "The Engines Cannot Push Backward. After It Touched the Ground at Over 300 km/h, the Crew Opened a Parachute Behind the Tail. Hardly Any Other Airliner Has Needed One." },
+        .story = "The engines cannot push backward. After it touched the ground at over 300 km/h, the crew opened a parachute behind the tail. Hardly any other airliner has needed one." },
     [TU144_GEAR] = { .name = "Landing Gear", .note = "Eight Wheels on Each Main Leg", .side = SIDE_LEVEL, .metal = true, .away = { 0, -7.0f, 0 },
-        .story = "Many Runways in the Soviet Union Had Thin Concrete, So the Weight Is Shared Among Many Small Tires. In 1973 One Aircraft Broke Up at the Paris Air Show, and the Project Never Recovered From It." },
+        .story = "Many runways in the Soviet Union had thin concrete, so the weight is shared among many small tires. In 1973 one aircraft broke up at the Paris air show, and the project never recovered from it." },
     [TU144_SEATS] = { .name = "Cabin Seats", .note = "Rows of Five", .side = SIDE_LEVEL, .away = { 0, 9.0f, 0 },
-        .story = "Only 55 Flights Carried Passengers, Between November 1977 and June 1978. The Noise Was So Loud That People Two Seats Apart Wrote Notes to Each Other." },
+        .story = "Only 55 flights carried passengers, between November 1977 and June 1978. The noise was so loud that people two seats apart wrote notes to each other." },
 };
 
 static const KitRule tu144Rules[] = {
@@ -532,5 +532,5 @@ static void AddTu144Machines(MeshBuilder *pieces, const ShapeLog *log) {
 }
 
 const KitDef tu144Kit = { .maker = "Tupolev, Soviet Union", .firstFlight = "1968",
-    .story = "The Press Called It Concordski, but Inside It Is Another Aircraft. It Flew First, It Passed the Speed of Sound First and It Retired First: After 102 Trips, Because It Was Expensive, Loud and Broke Down Too Often.",
+    .story = "The press called it Concordski, but inside it is another aircraft. It flew first, it passed the speed of sound first and it retired first: after 102 trips, because it was expensive, loud and broke down too often.",
     .pieces = tu144Pieces, .pieceCount = TU144_COUNT, .rules = tu144Rules, .ruleCount = COUNT_OF(tu144Rules), .cuts = { -23.20f, 12.6f }, .cutCount = 2, .frameGap = 1.8f, .openFrom = -99.0f, .openTo = -98.0f, .lining = { 128, 150, 142, 255 }, .addMachines = AddTu144Machines };

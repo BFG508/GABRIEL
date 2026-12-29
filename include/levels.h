@@ -59,6 +59,7 @@ typedef struct LevelDef {
     TimeOfDay timeOfDay;
     Weather weather;
     float startX, startHeight, startZ, startYaw;    // startHeight 0 means parked on the ground.
+    float startSpeed;                               // m/s. The most that it starts with in the air, or 0 for the usual speed.
     unsigned allowed;
     AircraftId recommended;
     bool followPath;                // x is measured from the center of the valley, canyon or pass.

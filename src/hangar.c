@@ -74,6 +74,7 @@ static void UpdateStageAircraft(void) {
     if (!working) { side = still ? 0.0f : Damp(side, 0.0f, 12.0f, frameTime); return; }
     float way = !empty && wanted < shown->id ? 1.0f : -1.0f;
     side = empty || still ? way : Approach(side, way, frameTime / 0.10f);
+    HelpWork(0.008f);
     if (side != way || !IsWorkDone()) return;
     FinishWork();
     working = false;
@@ -337,7 +338,7 @@ static void DrawPieceLabel(void) {
     Vector2 spot = GetSpot(Vector3Transform(shown->parts[part].center, place));
     float top = spot.y;
     for (int k = 0; k < 8; k++) top = fminf(top, GetSpot(Vector3Transform(GetPartCorner(&shown->parts[part], k), place)).y);
-    float width = fmaxf(MeasureLabel(piece->name, 19.0f, WEIGHT_BOLD), MeasureLabel(piece->note, 15.0f, WEIGHT_REGULAR)) + 28.0f;
+    float width = fmaxf(MeasureLabel(piece->name, 19.0f, WEIGHT_BOLD), MeasureLabel(GetPieceNote(piece), 15.0f, WEIGHT_REGULAR)) + 28.0f;
     Rectangle box = { spot.x + 46.0f, top - 74.0f, width, 56.0f };
     if (box.x + box.width > room.x + room.width) box.x = spot.x - 46.0f - box.width;
     box.x = ClampF(box.x, room.x, fmaxf(room.x + room.width - box.width, room.x));
@@ -347,7 +348,7 @@ static void DrawPieceLabel(void) {
     FillDot(spot, 4.5f, COLOR_IVORY);
     FillRound(box, 10.0f, WithAlpha(COLOR_INK, 0.92f));
     DrawLabel(piece->name, box.x + 14.0f, box.y + 8.0f, 19.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_LEFT);
-    DrawLabel(piece->note, box.x + 14.0f, box.y + 32.0f, 15.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_LEFT);
+    DrawLabel(GetPieceNote(piece), box.x + 14.0f, box.y + 32.0f, 15.0f, COLOR_MUTED, WEIGHT_REGULAR, ALIGN_LEFT);
 }
 
 void UpdateHangar(const MenuInput *input, bool reduceMotion, float dt) {
@@ -432,7 +433,7 @@ void DrawHangarPanel(void) {
     Rectangle area = GetCanvasArea();
     const KitDef *def = GetShownDef();
     const PieceDef *piece = view == VIEW_PIECE ? &def->pieces[chosen] : NULL;
-    const char *name = piece != NULL ? piece->name : GetAircraft(shown->id)->name, *story = piece != NULL ? piece->story : def->story;
+    const char *name = piece != NULL ? piece->name : GetAircraft(shown->id)->name, *story = piece != NULL ? GetPieceStory(piece) : def->story;
     const float button = 176.0f, high = GetRowHeight() > 50.0f ? 52.0f : 44.0f;
     float width = area.width - 294.0f, words = width - button - 66.0f;
     float needed = fmaxf(78.0f + DrawParagraph(story, 0.0f, 0.0f, words, 16.0f, BLANK, ALIGN_LEFT) + 18.0f, high * 2.0f + 50.0f);
@@ -441,7 +442,7 @@ void DrawHangarPanel(void) {
     DrawPanel(panel, 0.86f);
     float x = panel.x + 22.0f;
     DrawLabel(name, x, panel.y + 14.0f, 27.0f, COLOR_IVORY, WEIGHT_BOLD, ALIGN_LEFT);
-    DrawLabel(piece != NULL ? piece->note : TextFormat("%s, First Flight in %s", def->maker, def->firstFlight), x, panel.y + 48.0f, 16.0f, COLOR_ACCENT, WEIGHT_REGULAR, ALIGN_LEFT);
+    DrawLabel(piece != NULL ? GetPieceNote(piece) : TextFormat("%s, First Flight in %s", def->maker, def->firstFlight), x, panel.y + 48.0f, 16.0f, COLOR_ACCENT, WEIGHT_REGULAR, ALIGN_LEFT);
     DrawParagraph(story, x, panel.y + 76.0f, words, 16.0f, MixColor(COLOR_MUTED, COLOR_IVORY, 0.55f), ALIGN_LEFT);
     Rectangle r = { panel.x + panel.width - 20.0f - button, panel.y + 20.0f, button, high };
     if (view == VIEW_WHOLE) {

@@ -314,6 +314,8 @@ void AskForScreenRate(int perSecond) {
 
 void SetScreenSync(bool on) { eglSwapInterval(platform.device, on ? 1 : 0); }
 void SetWindowShape(bool windowed, int lines) { (void)windowed; (void)lines; }
+float GetPixelsPerPoint(void) { return 1.0f; }
+bool IsWindowCovered(void) { return false; }
 
 // raylib only learns about a gamepad when somebody uses it, and never that it is gone.
 void CheckGamepads(void) {
@@ -412,6 +414,9 @@ void StopPlatform(void) {
 }
 
 bool IsPhone(void) { return true; }
+bool IsWebPage(void) { return false; }
+bool WaitForScreen(void) { return false; }
+bool CanFillScreen(void) { return false; }
 bool HasTiltSensor(void) { return accelerometer != NULL && sensorQueue != NULL; }
 
 // The part of gravity along the right side and the top of the screen.
@@ -462,6 +467,7 @@ void VibratePhone(int milliseconds) {
 void ShowProblem(const char *text) { TraceLog(LOG_ERROR, "GABRIEL: %s", text); }
 
 const char *GetSaveFolder(void) { return platform.app->activity->internalDataPath; }
+bool KeepSave(const char *path) { (void)path; return true; }
 
 // --- Interface thread of Android --------------------------------------------
 

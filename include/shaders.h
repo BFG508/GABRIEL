@@ -1,12 +1,12 @@
 // Every shader of the game. The same source runs on computers with OpenGL 2.1
-// (GLSL 120) and on phones with OpenGL ES 2.0 (GLSL ES 100).
+// (GLSL 120), and on phones and in browsers with OpenGL ES 2.0 (GLSL ES 100).
 #ifndef SHADERS_H
 #define SHADERS_H
 
 #include "core.h"
 
 // The first lines of a shader. Only OpenGL ES asks for a precision.
-#if defined(PLATFORM_ANDROID)
+#if defined(PLATFORM_ANDROID) || defined(PLATFORM_WEB)
 #define SHADER_VERSION \
     "#version 100\n" \
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"

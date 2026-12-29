@@ -2,7 +2,8 @@
 
 #include <math.h>
 
-#define SEA_LEVEL_DENSITY 1.225f
+#include "physics.h"
+
 #define ZERO_LIFT_ANGLE 0.035f      // The wing already lifts a little when level.
 
 static const Vector3 worldUp = { 0.0f, 1.0f, 0.0f };
@@ -48,7 +49,7 @@ static void UpdateGroundReadings(Flight *flight, const World *world) {
 void StartFlight(Flight *flight, const World *world, AircraftId id, Vector3 position,
                  float headingDegrees, float speed, bool onGround, bool assisted) {
     const AircraftSpec *spec = GetAircraft(id);
-    *flight = (Flight){ .id = id, .spec = spec, .assisted = assisted, .sinkLimit = assisted ? 7.0f : 4.5f, .gLoad = 1.0f };
+    *flight = (Flight){ .id = id, .spec = spec, .assisted = assisted, .sinkLimit = assisted ? 7.0f : 4.5f, .gLoad = 1.0f, .rotorSpeed = 1.0f };
     bool helicopter = IsHelicopter(id), hovers = CanHover(id);
     float yaw = headingDegrees * DEG2RAD;
     Quaternion turn = QuaternionFromAxisAngle(worldUp, yaw);
@@ -77,31 +78,38 @@ void StartFlight(Flight *flight, const World *world, AircraftId id, Vector3 posi
     UpdateGroundReadings(flight, world);
 }
 
-float GetThinAir(float altitude) { return expf(fmaxf(altitude - 3000.0f, 0.0f) / 18000.0f); }
+float GetThinAir(float altitude) { return sqrtf(SEA_LEVEL_DENSITY / GetAir(altitude).density); }
 
-// Sound is slower in cold air, up to where the air stops getting colder.
-static float SpeedOfSound(float altitude) { return 340.0f - 0.0041f * ClampF(altitude, 0.0f, 11000.0f); }
+// The wing at the speed of this moment.
+typedef struct WingState { float slope, limit, flaps, pressure; } WingState;     // Per radian, radians, 0..1 and pascals.
 
-static float AirDensity(float altitude) { return SEA_LEVEL_DENSITY * expf(-fmaxf(altitude, 0.0f) / 9000.0f); }
-
-// Lift coefficient with a soft break past the stall angle.
-static float LiftCurve(const AircraftSpec *spec, float alpha, float flaps, float *stall) {
-    float effective = alpha + ZERO_LIFT_ANGLE;
-    float limit = spec->clMax / spec->clSlope;
-    float magnitude = fabsf(effective);
-    float sign = effective < 0.0f ? -1.0f : 1.0f;
-    float cl = fminf(magnitude * spec->clSlope, spec->clMax);
-    *stall = SmoothStep(limit, limit + 0.14f, magnitude);
-    cl *= 1.0f - 0.45f * *stall;
-    cl *= fmaxf(cosf(ClampF(alpha, -1.5f, 1.5f)), 0.0f);
-    return cl * sign + spec->clFlaps * flaps * (1.0f - *stall);
+static WingState GetWing(const Flight *flight, float dynamicPressure) {
+    const AircraftSpec *spec = flight->spec;
+    float slope = GetMachLift(spec->clSlope, spec->wingSpan * spec->wingSpan / spec->wingArea, flight->mach);
+    return (WingState){ slope, spec->clMax / slope, flight->flaps, dynamicPressure };
 }
 
-static float WantedAlpha(const AircraftSpec *spec, float loadFactor, float dynamicPressure, float flaps) {
-    float cl = loadFactor * spec->mass * GRAVITY / fmaxf(dynamicPressure * spec->wingArea, 1.0f);
-    float alpha = (cl - spec->clFlaps * flaps) / spec->clSlope - ZERO_LIFT_ANGLE;
-    float limit = spec->clMax / spec->clSlope;
-    return ClampF(alpha, -0.7f * limit, 0.88f * limit - ZERO_LIFT_ANGLE);
+// Lift coefficient with a soft break past the stall angle.
+static float LiftCurve(const AircraftSpec *spec, WingState wing, float alpha, float *stall) {
+    float effective = alpha + ZERO_LIFT_ANGLE;
+    float magnitude = fabsf(effective);
+    float sign = effective < 0.0f ? -1.0f : 1.0f;
+    float cl = fminf(magnitude * wing.slope, spec->clMax);
+    *stall = SmoothStep(wing.limit, wing.limit + 0.14f, magnitude);
+    cl *= 1.0f - 0.45f * *stall;
+    cl *= fmaxf(cosf(ClampF(alpha, -1.5f, 1.5f)), 0.0f);
+    return cl * sign + spec->clFlaps * wing.flaps * (1.0f - *stall);
+}
+
+// The angle of attack that lifts this many times the weight, whether the wing can or not.
+static float AlphaForLoad(const AircraftSpec *spec, WingState wing, float loadFactor) {
+    float cl = loadFactor * spec->mass * GRAVITY / fmaxf(wing.pressure * spec->wingArea, 1.0f);
+    return (cl - spec->clFlaps * wing.flaps) / wing.slope - ZERO_LIFT_ANGLE;
+}
+
+// The same, without going near the stall.
+static float WantedAlpha(const AircraftSpec *spec, WingState wing, float loadFactor) {
+    return ClampF(AlphaForLoad(spec, wing, loadFactor), -0.7f * wing.limit, 0.88f * wing.limit - ZERO_LIFT_ANGLE);
 }
 
 static void MoveThrottle(Flight *flight, PilotInput input, float low, float rate, float dt) {
@@ -123,14 +131,27 @@ static void RotateBody(Flight *flight, float dt) {
 
 typedef struct RateCommand { float pitch, yaw, roll; } RateCommand;
 
+// The pitch rate that brings the wing to the angle of this load, and then follows the curve of the flight.
+static float PullTo(const Flight *flight, WingState wing, float loadFactor, float speed) {
+    const AircraftSpec *spec = flight->spec;
+    float path = asinf(ClampF(flight->velocity.y / fmaxf(Vector3Length(flight->velocity), 1.0f), -1.0f, 1.0f));
+    float follow = (flight->lift / spec->mass - GRAVITY * cosf(path) * cosf(flight->bank)) / speed, most = spec->pitchRate * DEG2RAD * 1.3f;
+    return ClampF((WantedAlpha(spec, wing, loadFactor) - flight->angleOfAttack) * 4.0f + follow, -most, most);
+}
+
+// The yaw rate of a turn without sliding, and the correction that brings the nose back to the air.
+static float TurnClean(const Flight *flight, float speed) {
+    return GRAVITY * sinf(flight->bank) * cosf(flight->pitch) / speed + flight->sideslip * 1.5f;
+}
+
 // The assisted mode: the stick asks for a bank and a climb angle, and this
 // function works out the rates that fly them safely.
-static RateCommand FlyAssisted(Flight *flight, PilotInput input, float dynamicPressure, float airspeed) {
+static RateCommand FlyAssisted(Flight *flight, PilotInput input, WingState wing, float airspeed) {
     const AircraftSpec *spec = flight->spec;
     float safeSpeed = fmaxf(airspeed, 12.0f);
     float stallSpeed = GetStallSpeed(spec, flight->flaps > 0.5f) * GetThinAir(flight->position.y);
     float path = asinf(ClampF(flight->velocity.y / fmaxf(Vector3Length(flight->velocity), 1.0f), -1.0f, 1.0f));
-    float maxRoll = spec->rollRate * DEG2RAD, maxPitch = spec->pitchRate * DEG2RAD;
+    float maxRoll = spec->rollRate * DEG2RAD;
     RateCommand command = { 0 };
 
     bool pulling = flight->aerobatic && input.pitch > 0.6f && !flight->onGround;
@@ -142,6 +163,9 @@ static RateCommand FlyAssisted(Flight *flight, PilotInput input, float dynamicPr
         command.roll = steep ? 0.0f : ClampF((input.roll * spec->maxBank * DEG2RAD - flight->bank) * 3.0f, -maxRoll, maxRoll);
     } else {
         float maxBank = spec->maxBank * DEG2RAD * SmoothStep(1.0f * stallSpeed, 1.5f * stallSpeed, airspeed);
+        // Lean no more than the wing can hold without going down.
+        float holds = fminf(airspeed * airspeed / (stallSpeed * stallSpeed), spec->maxG) * 0.88f;
+        maxBank = fminf(maxBank, acosf(1.0f / fmaxf(holds, 1.02f)));
         // Keep the wingtips away from the ground.
         maxBank *= 0.12f + 0.88f * SmoothStep(0.15f, 1.6f, flight->heightAboveGround / spec->wingSpan);
         command.roll = ClampF((input.roll * maxBank - flight->bank) * 3.0f, -maxRoll, maxRoll);
@@ -149,24 +173,28 @@ static RateCommand FlyAssisted(Flight *flight, PilotInput input, float dynamicPr
         // Slow flight trades the climb for speed, long before the wing stalls.
         float energy = SmoothStep(1.05f, 1.35f, airspeed / stallSpeed);
         climb = Lerp(fminf(climb, -0.10f), climb, energy);
+        // Whoever moves the nose slowly has to ask for it with more patience, or it would swing up and down.
+        float haste = ClampF(spec->pitchRate * 0.055f, 0.7f, 1.6f);
+        // With the wheels down, short touches of the stick should not make a jet nod.
+        if (spec->engine == ENGINE_JET && flight->gear > 0.5f) haste = fminf(haste, 1.2f);
         // Close to the ground the descent softens into a flare.
         if (flight->heightAboveGround < 40.0f && (flight->gear > 0.5f || flight->ditching)) {
             float above = fmaxf(flight->heightAboveGround, 0.0f);
             // A short deck needs a firm arrival instead of a long float.
             float sink = flight->ground.surface == SURFACE_DECK ? 3.4f + above * 0.5f : 1.1f + above * 0.30f;
             float softest = -sink / safeSpeed;
-            climb = fmaxf(climb, softest);
+            if (climb < softest) { climb = softest; haste = 1.6f; }
         }
-        float turnUp = ClampF((climb - path) * 1.6f, -0.6f, 0.6f);
+        float turnUp = ClampF((climb - path) * haste, -0.6f, 0.6f);
         turnUp = ClampF(turnUp, -(spec->maxG * 0.5f) * GRAVITY / safeSpeed, (spec->maxG * 0.6f) * GRAVITY / safeSpeed);
         float cosBank = fmaxf(cosf(flight->bank), 0.28f);
-        loadFactor = ClampF((cosf(path) + safeSpeed * turnUp / GRAVITY) / cosBank, -1.0f, spec->maxG * 0.85f);
+        // Nobody floats in a cabin, nor on the way to a runway.
+        bool gentle = spec->maxG < 4.0f || (spec->retractableGear && flight->gear > 0.5f);
+        loadFactor = ClampF((cosf(path) + safeSpeed * turnUp / GRAVITY) / cosBank, gentle ? 0.2f : Lerp(-1.0f, 0.2f, SmoothStep(0.5f, 1.0f, fabsf(flight->bank))), spec->maxG * 0.85f);
         if (fabsf(flight->bank) > 100.0f * DEG2RAD) loadFactor = 0.3f;
     }
-    float wanted = WantedAlpha(spec, loadFactor, dynamicPressure, flight->flaps);
-    float follow = (flight->lift / spec->mass - GRAVITY * cosf(path) * cosf(flight->bank)) / safeSpeed;
-    command.pitch = ClampF((wanted - flight->angleOfAttack) * 4.0f + follow, -maxPitch * 1.3f, maxPitch * 1.3f);
-    command.yaw = GRAVITY * sinf(flight->bank) * cosf(flight->pitch) / safeSpeed + input.yaw * spec->yawRate * DEG2RAD * 0.6f;
+    command.pitch = PullTo(flight, wing, loadFactor, safeSpeed);
+    command.yaw = TurnClean(flight, safeSpeed) + input.yaw * spec->yawRate * DEG2RAD * 0.6f;
 
     // Gear and flaps look after themselves.
     float cleanStall = GetStallSpeed(spec, false);
@@ -180,19 +208,104 @@ static RateCommand FlyAssisted(Flight *flight, PilotInput input, float dynamicPr
     }
     if (spec->hasFlaps) {
         if (airspeed > 2.7f * cleanStall || (airspeed > 1.6f * cleanStall && !slowing)) flight->flapsDown = false;
-        if (airspeed < 1.4f * cleanStall || (airspeed < 2.4f * cleanStall && slowing)) flight->flapsDown = true;
+        if (airspeed < 1.4f * cleanStall || (airspeed < 1.9f * cleanStall && slowing)) flight->flapsDown = true;
     }
     return command;
 }
 
-static RateCommand FlyRealistic(const Flight *flight, PilotInput input) {
+// What the pilot of an aircraft with computers has: the stick asks for g and for a
+// roll rate, and the computer never goes past the angle of the stall.
+static RateCommand FlyByWire(const Flight *flight, PilotInput input, WingState wing, float airspeed) {
     const AircraftSpec *spec = flight->spec;
-    float overload = SmoothStep(spec->maxG * 0.85f, spec->maxG * 1.15f, fabsf(flight->gLoad));
+    float speed = fmaxf(airspeed, 12.0f), level = cosf(flight->pitch) / fmaxf(cosf(flight->bank), 0.8f);
+    float loadFactor = level + input.pitch * (input.pitch > 0.0f ? spec->maxG - level : level + spec->maxG * 0.33f);
     return (RateCommand){
-        .pitch = input.pitch * spec->pitchRate * DEG2RAD * (1.0f - 0.8f * overload),
+        .pitch = PullTo(flight, wing, loadFactor, speed),
         .roll = input.roll * spec->rollRate * DEG2RAD,
-        .yaw = input.yaw * spec->yawRate * DEG2RAD,
+        .yaw = TurnClean(flight, speed) + input.yaw * spec->yawRate * DEG2RAD,
     };
+}
+
+// The damping is solved for the end of the step, so that no airplane shakes, however light it is.
+static float StepRate(float rate, float push, float damping, float dt) { return (rate + push * dt) / (1.0f + damping * dt); }
+
+// Euler's equations for a rigid body, with the moments of the air. A computer or the
+// assisted mode asks for rates, and gets what the surfaces can give and no more.
+static void TurnInAir(Flight *flight, const World *world, PilotInput input, WingState wing, float airspeed, float slipstream, float stall, float dt) {
+    const AircraftSpec *spec = flight->spec;
+    const Derivatives *d = spec->derivatives;
+    float speed = fmaxf(airspeed, 1.0f), chord = spec->wingArea / spec->wingSpan, alpha = flight->angleOfAttack, beta = flight->sideslip;
+    float authority = Saturate(airspeed / spec->cruiseSpeed * 1.7f);
+    Vector3 inertia = GetInertia(spec), rates = flight->rates;
+    // The propeller blows on the tail, but not on the tips of the wings.
+    float moment = wing.pressure * spec->wingArea, tail = (wing.pressure + slipstream) * spec->wingArea;
+    float pitchUnit = moment * chord / inertia.x, yawUnit = moment * spec->wingSpan / inertia.y, rollUnit = moment * spec->wingSpan / inertia.z;
+    float halfChord = chord / (2.0f * speed), halfSpan = spec->wingSpan / (2.0f * speed);
+    Vector3 damping = { -d->pitchDamping * halfChord * pitchUnit, -d->yawDamping * halfSpan * yawUnit, -d->rollDamping * halfSpan * rollUnit * (1.0f - 0.85f * stall) };
+
+    // A stalled wing pushes the nose down, and no two wings stall at the same time.
+    Vector3 natural = {
+        pitchUnit * (-wing.slope * d->margin * (alpha - flight->trim) - 0.15f * stall),
+        yawUnit * (d->weathercock * beta + d->yawFromRoll * rates.z * halfSpan),
+        rollUnit * (d->dihedral * beta + d->rollFromYaw * rates.y * halfSpan + 0.04f * stall * Noise2(world->time * 0.8f, 0.5f, 91U)),
+    };
+    // What a spinning body does by itself when it turns around two axes at once.
+    natural.x += (inertia.y - inertia.z) * rates.y * rates.z / inertia.x;
+    natural.y += (inertia.z - inertia.x) * rates.z * rates.x / inertia.y;
+    natural.z += (inertia.x - inertia.y) * rates.x * rates.y / inertia.z;
+
+    // The ailerons that give the full roll rate at the speed where they reach it.
+    float ailerons = -d->rollDamping * spec->rollRate * DEG2RAD * spec->wingSpan / (2.0f * spec->cruiseSpeed * d->slack);
+    Vector3 most = { tail * chord / inertia.x * d->elevator, tail * spec->wingSpan / inertia.y * d->rudder, rollUnit * ailerons };
+    most = Vector3Add(most, (Vector3){ 0.0001f, 0.0001f, 0.0001f });
+    Vector3 surfaces;
+    if (flight->assisted || spec->flyByWire) {
+        RateCommand command = flight->assisted ? FlyAssisted(flight, input, wing, airspeed) : FlyByWire(flight, input, wing, airspeed);
+        float grip = spec->response * (0.25f + 0.75f * authority);
+        surfaces.x = ((command.pitch - rates.x) * grip - natural.x + rates.x * damping.x) / most.x;
+        surfaces.y = ((command.yaw - rates.y) * grip * 0.8f - natural.y + rates.y * damping.y) / most.y;
+        surfaces.z = ((command.roll - rates.z) * grip * 1.3f - natural.z + rates.z * damping.z) / most.z;
+        flight->trim = Damp(flight->trim, alpha, 3.0f, dt);
+    } else {
+        // Full stick reaches the strongest pull that the structure or the wing allows. The arms of the pilot do the rest.
+        float limit = input.pitch > 0.0f ? fminf(wing.limit * 1.35f, AlphaForLoad(spec, wing, spec->maxG)) : fmaxf(-0.8f * wing.limit, AlphaForLoad(spec, wing, -0.4f * spec->maxG));
+        float asked = (limit - flight->trim) * fabsf(input.pitch);
+        if (input.pitch * asked < 0.0f) asked = 0.0f;
+        float turn = asked * wing.slope * moment / (spec->mass * speed);        // The pitch rate of that pull, which the tail resists.
+        surfaces.x = (asked * wing.slope * d->margin * pitchUnit + turn * damping.x) / most.x;
+        surfaces.y = input.yaw;
+        // At high speed nobody has the strength to move the ailerons all the way.
+        surfaces.z = input.roll * fminf(1.0f, spec->cruiseSpeed * d->slack / speed);
+        // The pilot trims a little later than the speed changes.
+        flight->trim = Damp(flight->trim, WantedAlpha(spec, wing, 1.0f), 0.5f, dt);
+    }
+    surfaces = Vector3Clamp(surfaces, (Vector3){ -1.0f, -1.0f, -1.0f }, (Vector3){ 1.0f, 1.0f, 1.0f });
+    float adverse = flight->assisted || spec->flyByWire ? 0.0f : -surfaces.z * ailerons * d->adverse * yawUnit;     // Computers cancel it with the rudder.
+    flight->rates.x = StepRate(rates.x, natural.x + surfaces.x * most.x, damping.x, dt);
+    flight->rates.y = StepRate(rates.y, natural.y + surfaces.y * most.y + adverse, damping.y, dt);
+    flight->rates.z = StepRate(rates.z, natural.z + surfaces.z * most.z, damping.z, dt);
+    flight->elevator = Damp(flight->elevator, surfaces.x, 12.0f, dt);
+    flight->rudder = Damp(flight->rudder, surfaces.y, 12.0f, dt);
+    flight->aileron = Damp(flight->aileron, surfaces.z, 12.0f, dt);
+}
+
+// On the wheels the stick steers, and the nose only rises when there is enough speed.
+static void TurnOnWheels(Flight *flight, PilotInput input, float airspeed, float dt) {
+    const AircraftSpec *spec = flight->spec;
+    float speed = GetGroundSpeed(flight);
+    float steer = ClampF(input.yaw + input.roll, -1.0f, 1.0f);
+    float turn = steer * ClampF(speed / 9.0f, 0.0f, 1.0f) * 0.55f / (1.0f + speed / 28.0f);
+    flight->rates.y = Damp(flight->rates.y, turn, 5.0f, dt);
+    flight->rates.z = Damp(flight->rates.z, ClampF(-flight->bank * 4.0f, -1.0f, 1.0f), 10.0f, dt);
+    bool rotating = input.pitch > 0.1f && airspeed > GetStallSpeed(spec, flight->flaps > 0.5f) * 0.95f;
+    float rest = SmoothStep(0.55f, 0.85f, airspeed / GetStallSpeed(spec, false));
+    float restPitch = spec->groundPitch * DEG2RAD * (1.0f - rest);     // The tail lifts first.
+    if (rotating && flight->pitch < 14.0f * DEG2RAD) flight->rates.x = Damp(flight->rates.x, 0.14f * input.pitch, 5.0f, dt);
+    else flight->rates.x = Damp(flight->rates.x, ClampF((restPitch - flight->pitch) * 2.0f, -0.5f, 0.5f), 6.0f, dt);
+    flight->trim = flight->angleOfAttack;
+    flight->elevator = Damp(flight->elevator, input.pitch, 12.0f, dt);
+    flight->rudder = Damp(flight->rudder, steer, 12.0f, dt);
+    flight->aileron = Damp(flight->aileron, input.roll, 12.0f, dt);
 }
 
 static void StepAirplane(Flight *flight, const World *world, PilotInput input, float dt) {
@@ -204,79 +317,51 @@ static void StepAirplane(Flight *flight, const World *world, PilotInput input, f
     float ahead = Vector3DotProduct(air, forward);
     float alpha = airspeed > 2.0f ? atan2f(-Vector3DotProduct(air, up), fmaxf(ahead, 0.1f)) : 0.0f;
     float beta = airspeed > 2.0f ? asinf(ClampF(Vector3DotProduct(airDirection, right), -1.0f, 1.0f)) : 0.0f;
-    float density = AirDensity(flight->position.y);
-    float dynamicPressure = 0.5f * density * airspeed * airspeed;
+    Air sky = GetAir(flight->position.y);
+    float dynamicPressure = 0.5f * sky.density * airspeed * airspeed;
     flight->airspeed = airspeed;
     flight->angleOfAttack = alpha;
     flight->sideslip = beta;
-    flight->mach = airspeed / SpeedOfSound(flight->position.y);
+    flight->mach = airspeed / sky.soundSpeed;
 
     // Engine.
     MoveThrottle(flight, input, 0.0f, 0.45f, dt);
     float wantedPower = flight->engineFailed ? 0.0f : flight->throttle;
-    flight->power = Damp(flight->power, wantedPower, spec->engine == ENGINE_JET ? 1.3f : 3.0f, dt);
-    float thrust = flight->power * spec->thrustStatic;
-    if (spec->engine == ENGINE_PISTON) thrust = fminf(thrust, flight->power * spec->power * 0.82f / fmaxf(airspeed, 1.0f));
-    thrust *= powf(density / SEA_LEVEL_DENSITY, 0.7f) * (1.0f + spec->ram * fmaxf(flight->mach - 0.8f, 0.0f));
+    bool piston = spec->engine == ENGINE_PISTON;
+    flight->power = Damp(flight->power, wantedPower, piston ? 3.0f : 1.3f, dt);
+    float thrust = piston ? GetPropellerThrust(spec, flight->power * GetPistonPower(spec, flight->position.y), sky.density, ahead) : flight->power * GetJetThrust(spec, sky, flight->mach);
 
     // Wing.
     float stall = 0.0f;
-    float cl = LiftCurve(spec, alpha, flight->flaps, &stall);
+    WingState wing = GetWing(flight, dynamicPressure);
+    float cl = LiftCurve(spec, wing, alpha, &stall);
     flight->stall = airspeed > 8.0f && !flight->onGround ? stall : 0.0f;
-    float clearance = Saturate((flight->heightAboveGround + 1.0f) / spec->wingSpan);
-    float groundEffect = 1.0f - SmoothStep(0.0f, 1.0f, clearance);
-    float cd = spec->cd0 + spec->inducedDrag * cl * cl * (1.0f - 0.45f * groundEffect);
+    // After the touchdown, a jet opens its spoilers so that the weight goes to the wheels.
+    bool spoilers = flight->onGround && flight->brakesOn && !piston;
+    if (spoilers) cl *= 0.3f;
+    float induced = GetInducedDrag(spec, flight->mach, wing.slope) * GetGroundEffect(flight->heightAboveGround + spec->gearHeight, spec->wingSpan);
+    float cd = spec->cd0 + induced * cl * cl + GetWaveDrag(spec, flight->mach);
     cd += flight->gear * (spec->retractableGear ? 0.030f : 0.0f) + flight->flaps * 0.045f;
     cd += stall * 0.9f * fabsf(sinf(alpha)) + fabsf(beta) * 0.12f;
-    float overCritical = fmaxf(flight->mach - spec->machCrit, 0.0f);
-    cd += spec->waveDrag * overCritical * overCritical;
+    if (spoilers) cd += 0.05f;
+    if (piston && flight->engineFailed) cd += 0.010f;       // The air has to turn the propeller.
     // Airbrakes. In assisted mode they also open when the throttle is closed.
     bool coasting = flight->assisted && !flight->engineFailed && flight->throttle < 0.04f;
     if ((input.brake || coasting) && !flight->onGround) cd += input.brake ? 0.07f : 0.03f;
 
     float force = dynamicPressure * spec->wingArea;
-    flight->lift = force * cl * (1.0f + 0.12f * groundEffect);
+    flight->lift = force * cl;
     Vector3 liftDirection = Vector3Normalize(Vector3CrossProduct(right, airDirection));
     Vector3 total = Vector3Scale(forward, thrust);
     total = Vector3Add(total, Vector3Scale(liftDirection, flight->lift));
     total = Vector3Add(total, Vector3Scale(airDirection, -force * cd));
-    total = Vector3Add(total, Vector3Scale(right, -force * 0.75f * beta));
+    total = Vector3Add(total, Vector3Scale(right, force * spec->derivatives->sideForce * beta));
     Vector3 acceleration = Vector3Scale(total, 1.0f / spec->mass);
     flight->gLoad = Damp(flight->gLoad, Vector3DotProduct(acceleration, up) / GRAVITY, 8.0f, dt);
     acceleration.y -= GRAVITY;
 
-    // Attitude.
-    float authority = Saturate(airspeed / spec->cruiseSpeed * 1.7f);
-    RateCommand command = flight->assisted ? FlyAssisted(flight, input, dynamicPressure, airspeed) : FlyRealistic(flight, input);
-    float grip = spec->response * (0.25f + 0.75f * authority);
-    float reach = flight->assisted ? 1.0f : authority;
-    if (flight->onGround) {
-        // On the wheels the stick steers, and the nose only rises when there is enough speed.
-        float speed = GetGroundSpeed(flight);
-        float steer = ClampF(input.yaw + input.roll, -1.0f, 1.0f);
-        float turn = steer * ClampF(speed / 9.0f, 0.0f, 1.0f) * 0.55f / (1.0f + speed / 28.0f);
-        flight->rates.y = Damp(flight->rates.y, turn, 5.0f, dt);
-        flight->rates.z = Damp(flight->rates.z, ClampF(-flight->bank * 4.0f, -1.0f, 1.0f), 10.0f, dt);
-        bool rotating = input.pitch > 0.1f && airspeed > GetStallSpeed(spec, flight->flaps > 0.5f) * 0.95f;
-        float rest = SmoothStep(0.55f, 0.85f, airspeed / GetStallSpeed(spec, false));
-        float restPitch = spec->groundPitch * DEG2RAD * (1.0f - rest);     // The tail lifts first.
-        if (rotating && flight->pitch < 14.0f * DEG2RAD) flight->rates.x = Damp(flight->rates.x, 0.14f * input.pitch, 5.0f, dt);
-        else flight->rates.x = Damp(flight->rates.x, ClampF((restPitch - flight->pitch) * 2.0f, -0.5f, 0.5f), 6.0f, dt);
-    } else {
-        flight->rates.x += ((command.pitch * reach - flight->rates.x) * grip - stall * 1.6f) * dt;
-        flight->rates.z += (command.roll * reach - flight->rates.z) * grip * 1.3f * dt;
-        flight->rates.y += ((command.yaw * reach - flight->rates.y) * grip * 0.8f + beta * 5.0f * authority * authority) * dt;
-        if (!flight->assisted) {
-            // Natural stability: the nose drifts back to where the air comes from, and a stalled wing drops.
-            float neutral = WantedAlpha(spec, 1.0f, dynamicPressure, flight->flaps);
-            flight->rates.x += (neutral - alpha) * 1.5f * authority * (1.0f - fabsf(input.pitch)) * dt;
-            flight->rates.z += stall * Noise2(world->time * 0.8f, 0.5f, 91U) * 5.0f * dt;
-            flight->rates.z -= beta * 0.8f * authority * dt;
-        }
-    }
-    flight->elevator = Damp(flight->elevator, ClampF(input.pitch + (flight->assisted ? flight->rates.x * 0.8f : 0.0f), -1.0f, 1.0f), 12.0f, dt);
-    flight->aileron = Damp(flight->aileron, ClampF((command.roll - flight->rates.z) * 0.5f + input.roll * 0.5f, -1.0f, 1.0f), 12.0f, dt);
-    flight->rudder = Damp(flight->rudder, ClampF(input.yaw + (flight->onGround ? input.roll : 0.0f), -1.0f, 1.0f), 12.0f, dt);
+    if (flight->onGround) TurnOnWheels(flight, input, airspeed, dt);
+    else TurnInAir(flight, world, input, wing, airspeed, GetSlipstream(spec, thrust), stall, dt);
 
     flight->velocity = Vector3Add(flight->velocity, Vector3Scale(acceleration, dt));
     flight->rotorAngle = fmodf(flight->rotorAngle + (6.0f + 190.0f * flight->power) * dt, 2.0f * PI);
@@ -284,25 +369,47 @@ static void StepAirplane(Flight *flight, const World *world, PilotInput input, f
 
 // --- Helicopters -----------------------------------------------------------
 
+// The most that the rotor lifts now: until its blades stall, or until the engine cannot turn them.
+static float GetMostLift(const Flight *flight, float blades, float density, float climb, float across) {
+    if (flight->engineFailed) return blades;
+    float available = flight->spec->power * 0.88f * fminf(density / SEA_LEVEL_DENSITY, 1.0f), lift = blades;       // The tail rotor and the gears take the rest.
+    for (int i = 0; i < 6; i++) {
+        float power = GetRotorPower(flight->spec, lift, density, climb, across);
+        if (power <= available) break;
+        lift *= powf(available / power, 0.7f);
+    }
+    return lift;
+}
+
+// Without an engine, the rotor lives on what it has stored and on the air that comes up through it.
+static void SpinRotor(Flight *flight, float density, float climb, float across, float dt) {
+    if (!flight->engineFailed) { flight->rotorSpeed = Approach(flight->rotorSpeed, 1.0f, 0.3f * dt); return; }
+    float stored = 0.9f * flight->spec->power;          // Joules at the usual speed: about a second of the engine.
+    float power = GetRotorPower(flight->spec, flight->lift, density, climb, across);
+    flight->rotorSpeed = ClampF(flight->rotorSpeed - power * dt / (2.0f * stored * fmaxf(flight->rotorSpeed, 0.2f)), 0.2f, 1.1f);
+}
+
 static void StepHelicopter(Flight *flight, const World *world, PilotInput input, float dt) {
     const AircraftSpec *spec = flight->spec;
     Vector3 up = GetUp(flight), forward = GetForward(flight), right = GetRight(flight);
     Vector3 air = Vector3Subtract(flight->velocity, GetWind(world, flight->position));
-    float density = AirDensity(flight->position.y);
+    Air sky = GetAir(flight->position.y);
+    float density = sky.density;
     flight->airspeed = Vector3Length(air);
-    flight->mach = flight->airspeed / 340.0f;
+    flight->mach = flight->airspeed / sky.soundSpeed;
     flight->angleOfAttack = 0.0f;
     float weight = spec->mass * GRAVITY;
 
-    // The fuselage is slippery ahead and draggy sideways. The rotor disc resists vertical motion.
+    // The fuselage is slippery ahead and draggy sideways.
     float dragScale = 0.5f * density * flight->airspeed * spec->cd0;
     Vector3 drag = Vector3Scale(forward, -Vector3DotProduct(air, forward) * dragScale);
     drag = Vector3Add(drag, Vector3Scale(right, -Vector3DotProduct(air, right) * dragScale * 3.0f));
-    drag = Vector3Add(drag, Vector3Scale(up, -Vector3DotProduct(air, up) * dragScale * 5.0f));
+    drag = Vector3Add(drag, Vector3Scale(up, -Vector3DotProduct(air, up) * dragScale * 3.0f));
 
-    float height = fmaxf(flight->heightAboveGround + spec->gearHeight, 0.5f);
-    float cushion = 1.0f + 0.16f * expf(-height / (spec->wingSpan * 0.5f));
-    float maxLift = flight->engineFailed ? weight * 0.72f : spec->thrustStatic * density / SEA_LEVEL_DENSITY * cushion;
+    float climb = Vector3DotProduct(air, up), across = sqrtf(fmaxf(flight->airspeed * flight->airspeed - climb * climb, 0.0f)), radius = spec->wingSpan * 0.5f;
+    float cushion = across < 25.0f ? Lerp(GetRotorCushion(flight->heightAboveGround + spec->gearHeight + radius * 0.35f, radius), 1.0f, across / 25.0f) : 1.0f;
+    float blades = spec->thrustStatic * density / SEA_LEVEL_DENSITY * flight->rotorSpeed * flight->rotorSpeed;
+    float maxLift = GetMostLift(flight, blades, density, climb, across) * cushion;
     float maxRoll = spec->rollRate * DEG2RAD, maxPitch = spec->pitchRate * DEG2RAD;
     float wantedLift;
     RateCommand command = { 0 };
@@ -325,14 +432,24 @@ static void StepHelicopter(Flight *flight, const World *world, PilotInput input,
         float turn = input.roll * maxTurn;
         float accelerateAhead = ClampF((wantedSpeed - speedAhead) * 0.55f - Vector3DotProduct(drag, level) / spec->mass, -4.2f, 4.8f);
         float accelerateSide = speedAhead * turn - speedSide * 0.8f - Vector3DotProduct(drag, side) / spec->mass;
-        float wantedPitch = -atanf(accelerateAhead / GRAVITY);
-        float wantedBank = ClampF(atanf(accelerateSide / GRAVITY), -spec->maxBank * DEG2RAD, spec->maxBank * DEG2RAD);
+        // First the height, and then the speed: it leans only as far as the lift that is left allows.
+        float rise = ClampF((input.pitch * spec->maxClimb - flight->velocity.y) * 0.5f, 0.0f, 2.5f);
+        float carried = weight * (1.04f + rise / GRAVITY) + fmaxf(-Vector3DotProduct(drag, up), 0.0f);
+        float lean = acosf(ClampF(carried / fmaxf(maxLift * cosf(flight->bank), 1.0f), 0.0f, 0.998f));
+        float wantedPitch = ClampF(-atanf(accelerateAhead / GRAVITY), -lean, lean);
+        // Close to the ground it slides a little instead of leaning, because the blades reach far.
+        float most = Lerp(14.0f, spec->maxBank, SmoothStep(4.0f, 25.0f, flight->heightAboveGround)) * DEG2RAD;
+        float wantedBank = ClampF(atanf(accelerateSide / GRAVITY), -most, most);
 
         float wantedClimb = input.pitch * spec->maxClimb;
         float softest = -(0.7f + fmaxf(flight->heightAboveGround, 0.0f) * 0.38f);
         wantedClimb = fmaxf(wantedClimb, softest);
         float lift = spec->mass * (GRAVITY + ClampF((wantedClimb - flight->velocity.y) * 2.2f, -6.0f, 6.0f)) - drag.y;
         wantedLift = lift / fmaxf(up.y, 0.5f);
+        // Without the engine, the lever goes down before the rotor slows too much. It never goes all the way, because the
+        // air that comes up only turns blades that lift. The last meters spend what the rotor has stored.
+        float kept = 0.3f + 0.7f * SmoothStep(0.80f, 0.95f, flight->rotorSpeed);
+        if (flight->engineFailed && flight->heightAboveGround > 12.0f) wantedLift = fminf(wantedLift, 1.25f * weight * kept);
         if (flight->onGround && input.pitch <= 0.05f) {
             wantedLift = weight * 0.3f;
             wantedPitch = spec->groundPitch * DEG2RAD;
@@ -344,10 +461,14 @@ static void StepHelicopter(Flight *flight, const World *world, PilotInput input,
         if (flight->onGround) command.yaw *= 0.3f;
     } else {
         MoveThrottle(flight, input, 0.0f, 0.40f, dt);
-        float translational = 1.0f + 0.12f * SmoothStep(6.0f, 24.0f, flight->airspeed);
-        // Sinking straight down into its own downwash robs the rotor of lift.
-        float wash = SmoothStep(7.0f, 14.0f, -flight->velocity.y) * (1.0f - SmoothStep(6.0f, 14.0f, GetGroundSpeed(flight)));
-        wantedLift = flight->throttle * maxLift * translational * (1.0f - 0.35f * wash);
+        // The lever sets the angle of the blades. The lift then depends on the air that comes down through them, so it
+        // grows as the helicopter leaves its own wake behind, and fades as it climbs.
+        float disc = PI * radius * radius, set = flight->throttle * blades;
+        float extra = climb + GetRotorInflow(set, density, disc, climb, across) - GetRotorInflow(set, density, disc, 0.0f, 0.0f);
+        // Sinking straight down at the speed of its own wake, the rotor stirs the same air again and again.
+        float hover = sqrtf(fmaxf(set, 1.0f) / (2.0f * density * disc)), sink = -climb / hover;
+        float wash = SmoothStep(0.5f, 0.9f, sink) * (1.0f - SmoothStep(1.4f, 1.8f, sink)) * (1.0f - SmoothStep(0.5f, 1.0f, across / hover));
+        wantedLift = (set - 10.2f * blades / ROTOR_TIP_SPEED * extra) * cushion * (1.0f - 0.25f * wash);
         command.pitch = input.pitch * maxPitch - flight->pitch * 0.35f;
         command.roll = input.roll * maxRoll - flight->bank * 0.35f;
         // More collective means more torque, which the pedals must hold.
@@ -361,6 +482,8 @@ static void StepHelicopter(Flight *flight, const World *world, PilotInput input,
     wantedLift = ClampF(wantedLift, 0.0f, maxLift);
     flight->power = Damp(flight->power, wantedLift / spec->thrustStatic, 7.0f, dt);
     flight->lift = fminf(flight->power * spec->thrustStatic, maxLift);
+    SpinRotor(flight, density, climb, across, dt);
+    // The disc leans and the blades flap until the body turns as fast as they ask, so the air answers with a rate and a delay.
     float grip = spec->response;
     flight->rates.x = Damp(flight->rates.x, command.pitch, grip, dt);
     flight->rates.y = Damp(flight->rates.y, command.yaw, grip, dt);
@@ -374,72 +497,93 @@ static void StepHelicopter(Flight *flight, const World *world, PilotInput input,
     flight->elevator = Damp(flight->elevator, input.pitch, 10.0f, dt);
     flight->aileron = Damp(flight->aileron, input.roll, 10.0f, dt);
     flight->rudder = Damp(flight->rudder, input.yaw, 10.0f, dt);
-    flight->rotorAngle = fmodf(flight->rotorAngle + (flight->engineFailed ? 16.0f : 30.0f) * dt, 2.0f * PI);
+    flight->rotorAngle = fmodf(flight->rotorAngle + 30.0f * flight->rotorSpeed * dt, 2.0f * PI);
 }
 
 // --- Airships --------------------------------------------------------------
 
-// Gas holds the weight, so the engines only push. Everything takes its time.
+// The air that a hull has to push away when it speeds up, as a part of the air
+// that it takes the place of: along it and across it. Lamb's numbers for an
+// ellipsoid six times as long as wide.
+#define ADDED_ALONG 0.045f
+#define ADDED_ACROSS 0.918f
+#define HYDROGEN 0.0695f            // Its density, over that of the air at the same heat and pressure.
+
+// The gas holds the weight, so the engines only push. Everything takes its time.
 static void StepAirship(Flight *flight, const World *world, PilotInput input, float dt) {
     const AircraftSpec *spec = flight->spec;
     Vector3 up = GetUp(flight), forward = GetForward(flight), right = GetRight(flight);
     Vector3 air = Vector3Subtract(flight->velocity, GetWind(world, flight->position));
-    float density = AirDensity(flight->position.y), weight = spec->mass * GRAVITY;
-    float ahead = Vector3DotProduct(air, forward);
+    Air sky = GetAir(flight->position.y);
+    float density = sky.density, weight = spec->mass * GRAVITY;
+    Vector3 body = { Vector3DotProduct(air, right), Vector3DotProduct(air, up), Vector3DotProduct(air, forward) };     // Right, up and ahead.
+    float ahead = body.z;
     flight->airspeed = Vector3Length(air);
-    flight->mach = flight->airspeed / 340.0f;
-    flight->angleOfAttack = flight->airspeed > 2.0f ? atan2f(-Vector3DotProduct(air, up), fmaxf(ahead, 0.1f)) : 0.0f;
+    flight->mach = flight->airspeed / sky.soundSpeed;
+    flight->angleOfAttack = flight->airspeed > 2.0f ? atan2f(-body.y, fmaxf(ahead, 0.1f)) : 0.0f;
 
-    // Slim from the front, and a wall of cloth from any side.
-    float front = PI * spec->wingSpan * spec->wingSpan * 0.25f, flank = spec->wingArea;
-    Vector3 drag = Vector3Scale(forward, -0.5f * density * ahead * fabsf(ahead) * front * spec->cd0);
-    drag = Vector3Add(drag, Vector3Scale(right, -0.6f * density * flank * flight->airspeed * Vector3DotProduct(air, right)));
-    drag = Vector3Add(drag, Vector3Scale(up, -0.6f * density * flank * flight->airspeed * Vector3DotProduct(air, up)));
+    // Slim from the front. Across, the hull with its fins lifts like a poor wing, and a slow
+    // drift meets a wall of cloth. Airships measure their surface as the volume to the 2/3.
+    float front = PI * spec->wingSpan * spec->wingSpan * 0.25f, surface = powf(spec->gasVolume, 2.0f / 3.0f);
+    float along = -0.5f * density * ahead * fabsf(ahead) * front * spec->cd0;
+    float side = -0.5f * density * body.x * (surface * fabsf(ahead) + 0.6f * spec->wingArea * fabsf(body.x));
+    float lift = -0.5f * density * body.y * (surface * fabsf(ahead) + 0.6f * spec->wingArea * fabsf(body.y));
 
     float maxTurn = spec->yawRate * DEG2RAD, maxPitch = spec->pitchRate * DEG2RAD, maxRoll = spec->rollRate * DEG2RAD;
     float grip = Saturate(fabsf(ahead) / 15.0f), steer = ClampF(input.roll + input.yaw, -1.0f, 1.0f);
-    Vector3 push;
+    float most = GetPropellerThrust(spec, spec->power, density, fabsf(ahead)), thrust, ballast;
     RateCommand command = { 0 };
+    // The radius of the turn does not depend on the speed, as NACA measured on the Los Angeles in its
+    // report 333. Without speed, only the engines of one side against those of the other turn it.
+    command.yaw = steer * maxTurn * fmaxf(fabsf(ahead) / spec->maxSpeed, 0.15f);
+    command.roll = ClampF(atanf(ahead * flight->rates.y / GRAVITY) * 0.5f - flight->bank, -maxRoll, maxRoll);     // The weight hangs below.
     if (flight->assisted) {
         MoveThrottle(flight, input, -0.25f, 0.55f, dt);
         if (input.brake) flight->throttle = Approach(flight->throttle, 0.0f, 1.6f * dt);
         if (input.throttleChange == 0.0f && fabsf(flight->throttle) < 0.03f) flight->throttle = 0.0f;
-        Vector3 level = Vector3Normalize((Vector3){ forward.x, 0.0f, forward.z }), side = { -level.z, 0.0f, level.x };
-        float speedAhead = Vector3DotProduct(flight->velocity, level), speedSide = Vector3DotProduct(flight->velocity, side);
-        command.yaw = steer * maxTurn * (0.40f + 0.60f * grip);
-        float accelerateAhead = ClampF((flight->throttle * spec->maxSpeed - speedAhead) * 0.6f, -1.3f, 1.1f);
-        float accelerateSide = ClampF(speedAhead * command.yaw - speedSide * 0.7f, -4.0f, 4.0f);
+        // The crew works the engines, the elevators, the water and the gas to give what the stick asks.
+        float speedAhead = Vector3DotProduct(flight->velocity, Vector3Normalize((Vector3){ forward.x, 0.0f, forward.z }));
+        thrust = ClampF((flight->throttle * spec->maxSpeed - speedAhead) * 0.6f * spec->mass - along, -0.6f * most, most);
         float climb = fmaxf(input.pitch * spec->maxClimb, -(0.5f + fmaxf(flight->heightAboveGround, 0.0f) * 0.12f));
         if (flight->onGround && input.pitch <= 0.05f) climb = 0.0f;
-        push = Vector3Add(Vector3Scale(level, accelerateAhead * spec->mass), Vector3Scale(side, accelerateSide * spec->mass));
-        push.y = ClampF((climb - flight->velocity.y) * 1.2f, -1.6f, 1.6f) * spec->mass;
-        drag = (Vector3){ 0 };      // The crew trims the ship against the wind.
-        flight->power = Damp(flight->power, Saturate(fabsf(flight->throttle) * 0.9f + 0.1f), 2.0f, dt);
-        float wantedPitch = flight->onGround ? 0.0f : ClampF(flight->velocity.y / fmaxf(speedAhead, 16.0f), -0.22f, 0.22f);
+        ballast = ClampF((climb - flight->velocity.y) * 0.6f, -1.0f, 1.0f);
+        float wantedPitch = flight->onGround ? 0.0f : ClampF((climb + (climb - flight->velocity.y) * 0.8f) / fmaxf(ahead, 12.0f), -0.24f, 0.24f) * grip;
         command.pitch = ClampF((wantedPitch - flight->pitch) * 0.9f, -maxPitch, maxPitch);
-        command.roll = ClampF(steer * grip * spec->maxBank * DEG2RAD - flight->bank, -maxRoll, maxRoll);
+        flight->power = Damp(flight->power, fabsf(thrust) / most, 2.0f, dt);
+        if (flight->engineFailed) thrust = 0.0f;
     } else {
         MoveThrottle(flight, input, 0.0f, 0.40f, dt);
         // The brake runs the propellers backward.
         float wanted = input.brake ? -0.6f : flight->engineFailed ? 0.0f : flight->throttle;
         flight->power = Damp(flight->power, wanted, 0.9f, dt);
-        push = Vector3Scale(forward, ClampF(spec->power * 0.82f / fmaxf(fabsf(ahead), 1.0f), 0.0f, spec->thrustStatic) * flight->power);
+        thrust = most * flight->power;
         // Rudders and elevators need air. Without it, the same stick drops water or lets gas out.
-        push.y += weight * 0.015f * input.pitch * (1.0f - grip);
-        // Above this height the gas needs more room than its cells have, and some escapes.
-        push.y -= weight * ClampF((flight->position.y - 2000.0f) / 9000.0f, 0.0f, 0.3f);
+        ballast = input.pitch * (1.0f - grip);
         command.pitch = input.pitch * maxPitch * grip - flight->pitch * 0.12f;
-        command.yaw = steer * maxTurn * (0.08f + 0.92f * grip);
-        command.roll = ClampF(-flight->bank * 0.8f, -maxRoll, maxRoll);
     }
     if (flight->onGround) { command.yaw *= 0.3f; command.pitch = ClampF(-flight->pitch, -maxPitch, maxPitch); }
-    flight->rates.x = Damp(flight->rates.x, command.pitch, spec->response, dt);
-    flight->rates.y = Damp(flight->rates.y, command.yaw, spec->response, dt);
+    // It answers after it has moved about two thirds of its own length.
+    float answer = fmaxf(1.5f * fabsf(ahead) / spec->length, 0.12f);
+    flight->rates.x = Damp(flight->rates.x, command.pitch, fmaxf(answer, spec->response), dt);
+    flight->rates.y = Damp(flight->rates.y, command.yaw, answer, dt);
     flight->rates.z = Damp(flight->rates.z, command.roll, spec->response, dt);
 
-    flight->lift = weight + push.y + drag.y;
-    flight->gLoad = Damp(flight->gLoad, flight->lift / weight, 8.0f, dt);
-    flight->velocity = Vector3Add(flight->velocity, Vector3Scale(Vector3Add(push, drag), dt / spec->mass));
+    // Archimedes. Below the height where its cells are full, the gas grows as the air thins and lifts the
+    // same: just the weight, because the crew trims it. Above it, some gas has to escape.
+    float full = density * (1.0f - HYDROGEN) * spec->gasVolume * GRAVITY, buoyancy = fminf(full, weight) + ballast * 0.015f * weight;
+    // Kirchhoff's equations: the hull is heavier across than along, because of the air that it moves.
+    float displaced = density * spec->gasVolume;
+    Vector3 inertia = { spec->mass + ADDED_ACROSS * displaced, spec->mass + ADDED_ACROSS * displaced, spec->mass + ADDED_ALONG * displaced };
+    Vector3 force = { side + right.y * (buoyancy - weight), lift + up.y * (buoyancy - weight), thrust + along + forward.y * (buoyancy - weight) };
+    Vector3 momentum = Vector3Multiply(inertia, body), spin = { flight->rates.x, -flight->rates.y, -flight->rates.z };
+    // The same axes as the attitude, which looks along -Z.
+    Vector3 turned = Vector3CrossProduct(spin, (Vector3){ momentum.x, momentum.y, -momentum.z }), carried = Vector3CrossProduct(spin, (Vector3){ body.x, body.y, -body.z });
+    Vector3 change = { (force.x - turned.x) / inertia.x + carried.x, (force.y - turned.y) / inertia.y + carried.y, (force.z + turned.z) / inertia.z - carried.z };
+    Vector3 acceleration = Vector3Add(Vector3Add(Vector3Scale(right, change.x), Vector3Scale(up, change.y)), Vector3Scale(forward, change.z));
+
+    flight->lift = buoyancy + lift;
+    flight->gLoad = Damp(flight->gLoad, 1.0f + acceleration.y / GRAVITY, 8.0f, dt);
+    flight->velocity = Vector3Add(flight->velocity, Vector3Scale(acceleration, dt));
     flight->elevator = Damp(flight->elevator, input.pitch, 4.0f, dt);
     flight->rudder = Damp(flight->rudder, steer, 4.0f, dt);
     flight->rotorAngle = fmodf(flight->rotorAngle + (5.0f + 60.0f * fabsf(flight->power)) * dt, 2.0f * PI);
@@ -497,14 +641,14 @@ static void TouchGround(Flight *flight, PilotInput input, float dt) {
     flight->position.y = fmaxf(flight->position.y, lowest);
     if (sink > 0.0f) relative = Vector3Add(relative, Vector3Scale(flight->ground.normal, sink));
 
-    // Wheels roll freely ahead and hold sideways. Skids hold in every direction.
+    // Wheels roll freely ahead and hold sideways. Skids hold in every direction. Friction goes with the weight on them.
     float load = Saturate(1.0f - flight->lift / (spec->mass * GRAVITY));
     Vector3 forward = GetForward(flight), right = GetRight(flight);
     float ahead = Vector3DotProduct(relative, forward), across = Vector3DotProduct(relative, right);
     bool helicopter = CanHover(flight->id);     // An airship rests on one small wheel.
-    float rolling = helicopter ? 5.0f : 0.25f;
+    float rolling = helicopter ? 5.0f : 0.025f * GRAVITY * load;
     flight->brakesOn = input.brake || (flight->assisted && flight->throttle < 0.05f);
-    if (!helicopter && flight->brakesOn) rolling = 4.5f * (0.35f + 0.65f * load);
+    if (!helicopter && flight->brakesOn) rolling = 0.45f * GRAVITY * load;
     // Ships catch airplanes with arresting wires.
     if (!helicopter && flight->ground.surface == SURFACE_DECK && flight->throttle < 0.5f) rolling = 34.0f;
     if (flight->ground.surface == SURFACE_WATER) rolling = 3.0f + slide * 0.06f;

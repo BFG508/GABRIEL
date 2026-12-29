@@ -4,7 +4,7 @@
     .map = MAP_VALLEY, .timeOfDay = TIME_MORNING,
     .startX = 420.0f, .startZ = 1365.0f,
     .allowed = ALLOW(AIRCRAFT_FOKKER) | ALLOW(AIRCRAFT_CESSNA), .recommended = AIRCRAFT_FOKKER,
-    .medals = { 205.0f, 265.0f, 380.0f },
+    .medals = { 215.0f, 280.0f, 400.0f },
     .objects = {
         { .type = OBJECT_RUNWAY, .x = 420.0f, .z = 1300.0f, .length = 150.0f, .width = 20.0f },
         { .type = OBJECT_HANGAR, .x = 510.0f, .z = 1330.0f, .yaw = 90.0f }, { .type = OBJECT_WINDSOCK, .x = 385.0f, .z = 1270.0f },

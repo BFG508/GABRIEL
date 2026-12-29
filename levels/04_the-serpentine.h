@@ -4,7 +4,7 @@
     .map = MAP_VALLEY, .timeOfDay = TIME_SUNSET,
     .startX = 0.0f, .startHeight = 150.0f, .startZ = 1500.0f,
     .allowed = FIT_SMALL, .recommended = AIRCRAFT_EXTRA,
-    .medals = { 80.0f, 110.0f, 160.0f },
+    .medals = { 83.0f, 114.0f, 165.0f },
     .tasks = {
         RING(0.0f, 150.0f, 800.0f, 50.0f, 0.0f), RING(220.0f, 150.0f, 100.0f, 50.0f, -30.0f),
         RING(-220.0f, 150.0f, -650.0f, 50.0f, 35.0f), RING(220.0f, 150.0f, -1400.0f, 50.0f, -35.0f),
