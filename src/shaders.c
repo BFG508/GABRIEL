@@ -332,7 +332,9 @@ static const char skyVertex[] =
     "void main() {\n"
     "    direction = vertexPosition;\n"
     "    vec4 position = mvp * vec4(vertexPosition, 1.0);\n"
-    "    gl_Position = position.xyww;\n"           // At the far end, so that anything nearer hides it.
+    // Almost at the far end, so that anything nearer hides it. Exactly there, the rounding of a graphics
+    // card may leave a whole triangle beyond it, and then a part of the sky is black.
+    "    gl_Position = vec4(position.xy, position.w * 0.999998, position.w);\n"
     "}\n";
 
 static const char skyFragment[] =
