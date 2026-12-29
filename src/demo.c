@@ -110,7 +110,11 @@ PilotInput StepDemo(Demo *demo, const Settings *settings, const Mission *mission
         TaskType task = mission->current < mission->taskCount ? mission->level->tasks[mission->current].type : TASK_GATE;
         bool landing = task == TASK_LAND || task == TASK_TOUCH, arriving = landing && (flight->spec->mass < 100000.0f || flight->engineFailed);
         float insist = arriving || (landing && demo->pilot.style >= QUICK_STYLES) ? insistence[demo->pilot.style] : 2.0f;
-        float now = GetClimbStick(flight, atan2f(flight->velocity.y, hypotf(flight->velocity.x, flight->velocity.z)));
+        // A deck has no room to level off, so there the pilot also looks at how fast the nose moves.
+        // Without this, each tap comes late and the nose swings up and down until the wheels touch.
+        bool deck = arriving && mission->targetObjects[mission->current] >= 0 && world->objects[mission->targetObjects[mission->current]].type == OBJECT_CARRIER;
+        float swing = deck ? flight->rates.x * 0.5f : 0.0f;
+        float now = GetClimbStick(flight, atan2f(flight->velocity.y, hypotf(flight->velocity.x, flight->velocity.z)) + swing);
         wanted.pitch = ClampF(wanted.pitch * insist - now * (insist - 1.0f), -1.0f, 1.0f);
     }
     // What the hands must do so that the settings of the player turn it into this.
