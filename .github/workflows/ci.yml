@@ -71,7 +71,7 @@ jobs:
 
           copy="$RUNNER_TEMP/copy"
           cp -Rp . "$copy"
-          sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' "$copy/vendor/raylib/src/external/glfw/src/nsgl_context.m"
+          sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' "$copy/submodules/raylib/src/external/glfw/src/nsgl_context.m"
           rm "$copy/build/raylib/rglfw.o" "$copy/build/macos/GABRIEL"
           make -C "$copy" build/macos/GABRIEL
           open_game "$copy/build/macos/GABRIEL" without-card 60

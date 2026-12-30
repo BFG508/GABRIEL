@@ -29,8 +29,8 @@ done
 [ -n "$CLANG" ] || fail "clang not found in $NDK."
 if [ -n "$JAVA_HOME" ]; then JAVA="$(slashes "$JAVA_HOME")/bin/"; else JAVA=""; fi
 "${JAVA}java" -version >/dev/null 2>&1 || fail "JDK not found. Set JAVA_HOME."
-RAYLIB="${RAYLIB_PATH:-vendor/raylib}/src"
-[ -f "$RAYLIB/raylib.h" ] || fail "raylib 5.5 not found. Set RAYLIB_PATH."
+RAYLIB="${RAYLIB_PATH:-submodules/raylib}/src"
+[ -f "$RAYLIB/raylib.h" ] || fail "raylib 6.2 not found. Set RAYLIB_PATH."
 
 VERSION=$(tr -d '[:space:]' < VERSION)
 # 2.1.0 is the number 20100 for Android, which only accepts an update with a higher one.
@@ -57,7 +57,7 @@ compile_game() {     # source, object, edition
 link_library() {     # folder, lists of objects
     folder=$1; shift
     # 16 KB pages are needed by the newest phones, and older ones accept them.
-    "$CLANG" --target="$target" -shared -s -Wl,--gc-sections -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,libgabriel.so \
+    "$CLANG" --target="$target" -shared -s -Wl,--gc-sections -Wl,--no-undefined -Wl,--wrap=fopen -Wl,-z,max-page-size=16384 -Wl,-soname,libgabriel.so \
         "$@" -llog -landroid -lEGL -lGLESv2 -lOpenSLES -ldl -lm -o "$folder/libgabriel.so"
 }
 
@@ -68,7 +68,7 @@ build_library() {
     shared="$dir/shared.txt" plain="$dir/plain.txt" historical="$dir/historical.txt"
     : > "$shared"; : > "$plain"; : > "$historical"
     # raylib, without the two files that native.c and sound.c already include.
-    for name in rshapes rtextures rtext rmodels utils; do
+    for name in rshapes rtextures rtext rmodels; do
         object="$dir/raylib/$name.o"
         echo "$object" >> "$shared"
         [ -f "$object" ] && [ -z "$(find android/build.sh -newer "$object")" ] && continue

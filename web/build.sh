@@ -16,8 +16,8 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "web/build.sh: $1" >&2; exit 1; }
 
-RAYLIB="${RAYLIB_PATH:-vendor/raylib}/src"
-[ -f "$RAYLIB/raylib.h" ] || fail "raylib 5.5 not found. Set RAYLIB_PATH."
+RAYLIB="${RAYLIB_PATH:-submodules/raylib}/src"
+[ -f "$RAYLIB/raylib.h" ] || fail "raylib 6.2 not found. Set RAYLIB_PATH."
 TOOLS=third_party/web
 VERSION=$(tr -d '[:space:]' < VERSION)
 OUT=build/web
@@ -89,7 +89,7 @@ is_ready() { is_newer "$2" "$1" && is_newer "$2" "$NEWEST"; }     # source, obje
 # raylib, without the two files that native.c and sound.c replace.
 OBJECTS="$OUT/objects.txt" HISTORICAL="$OUT/historical.txt"
 : > "$OBJECTS"
-for name in rshapes rtextures rtext rmodels utils; do
+for name in rshapes rtextures rtext rmodels; do
     object="$OUT/raylib/$name.o"
     echo "$object" >> "$OBJECTS"
     is_newer "$object" web/build.sh || background compile_raylib "$RAYLIB/$name.c" "$object"

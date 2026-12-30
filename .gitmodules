@@ -1,16 +1,16 @@
-[submodule "vendor/skills/cursor-plugins"]
-	path = vendor/skills/cursor-plugins
+[submodule "submodules/skills/cursor-plugins"]
+	path = submodules/skills/cursor-plugins
 	url = https://github.com/cursor/plugins.git
 	shallow = true
-[submodule "vendor/skills/unslop-anything"]
-	path = vendor/skills/unslop-anything
+[submodule "submodules/skills/unslop-anything"]
+	path = submodules/skills/unslop-anything
 	url = https://github.com/erkamyaman/unslop-anything.git
 	shallow = true
-[submodule "vendor/skills/unslop-ui"]
-	path = vendor/skills/unslop-ui
+[submodule "submodules/skills/unslop-ui"]
+	path = submodules/skills/unslop-ui
 	url = https://github.com/heydamir/unslop.git
 	shallow = true
-[submodule "vendor/raylib"]
-	path = vendor/raylib
+[submodule "submodules/raylib"]
+	path = submodules/raylib
 	url = https://github.com/raysan5/raylib.git
 	shallow = true

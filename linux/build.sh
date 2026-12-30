@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "linux/build.sh: $1" >&2; exit 1; }
 
-RAYLIB="${RAYLIB_PATH:-vendor/raylib}/src"
-[ -f "$RAYLIB/raylib.h" ] || fail "raylib 5.5 not found. Set RAYLIB_PATH."
+RAYLIB="${RAYLIB_PATH:-submodules/raylib}/src"
+[ -f "$RAYLIB/raylib.h" ] || fail "raylib 6.2 not found. Set RAYLIB_PATH."
 TOOLS=third_party/linux
 ARCH="${1:-x86_64}"
 VERSION=$(tr -d '[:space:]' < VERSION)
@@ -71,7 +71,7 @@ compile() { "$ZIG" cc -target "$ARCH-linux-gnu.2.17" -O2 "$@"; }
 count=0
 background() { "$@" & count=$((count + 1)); [ $((count % 8)) -ne 0 ] || wait; }
 compile_raylib() {     # file of raylib, object
-    compile -std=gnu99 -fno-sanitize=undefined -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -D_GLFW_X11 \
+    compile -std=gnu99 -fno-sanitize=undefined -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_21 -DSUPPORT_CUSTOM_FRAME_CONTROL -D_GLFW_X11 -DSUPPORT_CLIPBOARD_IMAGE=0 \
         -isystem "$HEADERS" -I"$RAYLIB" -I"$RAYLIB/external/glfw/include" -c "$1" -o "$2" || rm -f "$2"
 }
 compile_game() {     # source, object, edition
@@ -84,7 +84,7 @@ is_ready() { [ -f "$2" ] && [ -z "$(find "$1" include levels VERSION linux/build
 # What the two editions share, and then what each one has. The linker reads these lists.
 SHARED="$OUT/shared.txt" PLAIN="$OUT/plain.txt" HISTORICAL="$OUT/historical.txt"
 : > "$SHARED"; : > "$PLAIN"; : > "$HISTORICAL"
-for name in rcore rshapes rtextures rtext rmodels raudio utils rglfw; do
+for name in rcore rshapes rtextures rtext rmodels raudio rglfw; do
     object="$OUT/raylib/$name.o"
     echo "$object" >> "$SHARED"
     if [ ! -f "$object" ] || [ -n "$(find linux/build.sh -newer "$object")" ]; then background compile_raylib "$RAYLIB/$name.c" "$object"; fi

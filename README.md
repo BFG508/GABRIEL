@@ -241,8 +241,8 @@ GABRIEL/
 │   ├── proposals/       every logo that was proposed for GABRIEL and for Zoriox
 │   └── screenshots/     pictures of this page
 ├── licenses/            licenses of raylib and Emscripten
-├── vendor/              Git submodules
-│   ├── raylib/          raylib 5.5
+├── submodules/              Git submodules
+│   ├── raylib/          raylib 6.2
 │   └── skills/          writing and interface rules for coding assistants
 ├── .github/             checks, releases, templates and the social preview
 ├── AI.md                rules of the repository for coding assistants
@@ -274,7 +274,7 @@ The files of the simulation never draw or read the keyboard, so the tests run th
 
 ## Build
 
-The game needs [raylib 5.5](https://github.com/raysan5/raylib/releases) and nothing else. It is a Git submodule in `vendor/raylib`. Run `make deps` (or clone with `--recurse-submodules`) to download it. On Windows the raylib installer also brings the compiler, in `C:\raylib\w64devkit\bin`. On Linux install a C compiler, `make` and the X11 development headers. On a Mac run `xcode-select --install`.
+The game needs [raylib 6.2](https://github.com/raysan5/raylib/releases) and nothing else. It is a Git submodule in `submodules/raylib`. Run `make deps` (or clone with `--recurse-submodules`) to download it. On Windows the raylib installer also brings the compiler, in `C:\raylib\w64devkit\bin`. On Linux install a C compiler, `make` and the X11 development headers. On a Mac run `xcode-select --install`.
 
 ```sh
 make            # The two editions of the game for this computer
@@ -330,10 +330,10 @@ The game waits for the next image of the screen in the middle of its loop, and a
 
 ### Coding assistants
 
-[AI.md](AI.md) holds the shared rules of the repository. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` load it for each tool. The skills in `vendor/skills` are Git submodules, and the game builds without them. Download them with:
+[AI.md](AI.md) holds the shared rules of the repository. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` load it for each tool. The skills in `submodules/skills` are Git submodules, and the game builds without them. Download them with:
 
 ```sh
-git submodule update --init --depth 1 vendor/skills
+git submodule update --init --depth 1 submodules/skills
 ```
 
 ## License

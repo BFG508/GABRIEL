@@ -45,13 +45,13 @@ This document collects the shared instructions for **GABRIEL**, a flight game in
 
 ## Anti-slop skills
 
-They are Git submodules in `vendor/skills`. Read the one that applies before you start. On the computer of the owner, Claude Code also finds them in `.claude/skills`, as `unslop-writing`, `unslop-anything` and `unslop-ui`. Git ignores that folder.
+They are Git submodules in `submodules/skills`. Read the one that applies before you start. On the computer of the owner, Claude Code also finds them in `.claude/skills`, as `unslop-writing`, `unslop-anything` and `unslop-ui`. Git ignores that folder.
 
 | When | Skill |
 |:---|:---|
-| Writing prose or on-screen text | `vendor/skills/cursor-plugins/pstack/skills/unslop/SKILL.md` |
-| Reviewing how the screens look and behave | `vendor/skills/unslop-anything/skills/unslop-anything/SKILL.md` |
-| Designing or reworking the interface | `vendor/skills/unslop-ui/skills/unslop/SKILL.md` |
+| Writing prose or on-screen text | `submodules/skills/cursor-plugins/pstack/skills/unslop/SKILL.md` |
+| Reviewing how the screens look and behave | `submodules/skills/unslop-anything/skills/unslop-anything/SKILL.md` |
+| Designing or reworking the interface | `submodules/skills/unslop-ui/skills/unslop/SKILL.md` |
 
 If the folders are empty, run `git submodule update --init --depth 1`. Read what changed in a skill before you commit a newer version of it, because assistants follow it.
 
@@ -83,7 +83,7 @@ The look of GABRIEL wins over any default in a skill.
 
 ## Rules for the code
 
-- Use C99 and raylib 5.5. Use another language only where a system leaves no choice.
+- Use C99 and raylib 6.2. Use another language only where a system leaves no choice.
 - The logo is `brand/logo.svg`. `brand/gabriel.ico`, `brand/gabriel.icns`, `src/icon.c` and the icons in `android/res/` repeat its shapes, so change them together. Keep every file of `brand/proposals/`. It has one folder for each logo, `gabriel/` and `zoriox/`. The names say the round and the option, such as `gabriel/5-3-closed-helmet.svg`, so they sort in the order in which they were tried. Option 0 is the sheet with the whole round. The chosen ones are that one and `zoriox/1-2-bolt-and-belt.svg`.
 - Add no external assets. The code makes every model, map, sound, song and letter. The models stay in C, not in files such as `.obj` or `.glb`.
 - Keep an aircraft under 40,000 triangles, because phones draw it too. In the hangar, the pieces of one aircraft may reach 130,000. `make test` checks both.
@@ -126,7 +126,7 @@ git diff --check
 - A test for a bug must fail with the code before the fix.
 - If you change a mission, the physics or a control, the autopilot must still finish every mission without a penalty, with every aircraft that it accepts and with each device, and win the gold medal with the recommended one. `make fly LEVEL=key` tries one. Its hands must stay within the limits of a person, which are at the top of `include/demo.h`.
 - If you change a screen, look at it in a wide window, a small one, a tall one and a phone shape.
-- Say what you did not check. The owner has played on a real phone. The web page has run in Chrome, Edge and Firefox on Windows. Nobody has tried it on a real phone or in Safari, nor a real gamepad, the tilt, a Linux computer with its own graphics card, or a Mac yet.
+- Say what you did not check. The owner has played on a real phone. The web page has run in Chrome, Edge and Firefox on Windows. The owner also tested the standalone HTML on a phone. The Web workflow checks startup in Safari on macOS. A real gamepad, tilt controls and hardware graphics on Linux and macOS still need hands-on testing.
 
 ## Maintaining this guide
 

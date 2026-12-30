@@ -25,11 +25,11 @@ runs:
         7z x -t7z -y -oC:/raylib "$file" > /dev/null
         C:/raylib/w64devkit/bin/gcc --version
 
-    - name: Download raylib 5.5
+    - name: Download raylib 6.2
       shell: bash
       run: |
         C:/raylib/w64devkit/bin/make deps
-        test "$(git -C vendor/raylib rev-parse HEAD)" = c1ab645ca298a2801097931d1079b10ff7eb9df8
+        test "$(git -C submodules/raylib rev-parse HEAD)" = 02566453880e06bec97f5b8160fa6fe1e98397ca
 
     - name: Set up Java 17
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

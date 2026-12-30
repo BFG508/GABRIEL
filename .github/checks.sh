@@ -12,8 +12,8 @@ report() {      # title, findings
   fail=1
 }
 
-# What Git has, plus the new files that it would accept. vendor/ is not ours.
-files() { git ls-files --cached --others --exclude-standard --deduplicate -- "$@" ':(exclude)vendor'; }
+# What Git has, plus the new files that it would accept. submodules/ is not ours.
+files() { git ls-files --cached --others --exclude-standard --deduplicate -- "$@" ':(exclude)submodules'; }
 
 report "Built or private files are in the repository" \
   "$(files dist build third_party android/signing .vscode .idea .agents .codex .gemini .cursor .claude '*.exe' '*.x86_64' '*.aarch64' '*.apk' '*.dmg' '*.app/*' '*.wasm' '*.o' '*.a' '*.jks' '*.keystore' '*.pem' '*.key' '.env*')"
@@ -22,10 +22,10 @@ report "The code makes every model, sound and letter: no external assets" \
   "$(files '*.obj' '*.glb' '*.gltf' '*.fbx' '*.blend' '*.iqm' '*.wav' '*.mp3' '*.ogg' '*.flac' '*.ttf' '*.otf' '*.hdr')"
 
 report "Personal folders are in the files" \
-  "$(git grep --untracked -nIE '(/home/|[/\\]Users[/\\])[A-Za-z]' -- . ':(exclude)vendor' ':(exclude).github/checks.sh' || true)"
+  "$(git grep --untracked -nIE '(/home/|[/\\]Users[/\\])[A-Za-z]' -- . ':(exclude)submodules' ':(exclude).github/checks.sh' || true)"
 
 report "Files with Windows line endings" \
-  "$(git ls-files --cached --others --exclude-standard --eol -- . ':(exclude)vendor' | grep -E 'w/(crlf|mixed)' || true)"
+  "$(git ls-files --cached --others --exclude-standard --eol -- . ':(exclude)submodules' | grep -E 'w/(crlf|mixed)' || true)"
 
 report "Actions without a fixed commit" \
   "$(grep -rnE 'uses:' .github/workflows .github/actions | grep -vE 'uses: (\./|[^@ ]+@[0-9a-f]{40} )' || true)"

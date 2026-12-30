@@ -11,13 +11,13 @@
 #   make linux-arm  the two for Linux on ARM, from Windows: .aarch64
 #   make web        the two for browsers: .html, and a page for a server
 #   make release    the files for Windows, Linux and Android at once
-#   make deps       initializes the raylib 5.5 submodule in vendor/raylib
+#   make deps       initializes the raylib 6.2 submodule in submodules/raylib
 #   make clean
 #
 # On Windows everything needed comes with the raylib installer (C:/raylib).
 
 RAYLIB_PATH ?= $(patsubst %/src/raylib.h,%,$(firstword $(wildcard \
-    vendor/raylib/src/raylib.h third_party/raylib/src/raylib.h C:/raylib/raylib/src/raylib.h $(HOME)/raylib/src/raylib.h)))
+    submodules/raylib/src/raylib.h third_party/raylib/src/raylib.h C:/raylib/raylib/src/raylib.h $(HOME)/raylib/src/raylib.h)))
 
 ifeq ($(OS),Windows_NT)
     W64DEVKIT ?= C:/raylib/w64devkit/bin
@@ -40,8 +40,8 @@ else ifeq ($(shell uname),Darwin)
     HISTORICAL := build/macos/GABRIEL-Historical
     TEST := build/tests
     TEST_HISTORICAL := build/tests-historical
-    LDLIBS := -framework OpenGL -framework Cocoa -framework IOKit -framework CoreVideo -framework CoreAudio
-    # Apple marks OpenGL and sprintf as old, and raylib 5.5 uses both. This is
+    LDLIBS := -framework OpenGL -framework Cocoa -framework IOKit -framework CoreVideo -framework CoreAudio -framework QuartzCore
+    # Apple marks OpenGL and sprintf as old, and raylib 6.2 uses both. This is
     # only for raylib.
     GLFW_FLAGS := -Wno-deprecated-declarations
 else
@@ -52,8 +52,9 @@ else
     LDFLAGS := -s
     LDLIBS := -lm -lpthread -ldl -lrt
     # Ubuntu asks every program to look at what fgets and read return, and
-    # raylib 5.5 does not. This is only for raylib: the game looks at them.
-    GLFW_FLAGS := -D_GLFW_X11 -Wno-unused-result
+    # raylib 6.2 does not. This is only for raylib: the game looks at them.
+    # Reading clipboard images would link X11 directly. The game never reads them.
+    GLFW_FLAGS := -D_GLFW_X11 -DSUPPORT_CLIPBOARD_IMAGE=0 -Wno-unused-result
 endif
 
 ARCHIVE ?= ar rcs
@@ -79,7 +80,7 @@ OBJECTS := $(SOURCES:src/%.c=build/%.o)
 # that name it are compiled twice, and the two editions share the rest.
 EDITION_SOURCES := $(shell grep -l GABRIEL_HISTORICAL src/*.c)
 HISTORICAL_OBJECTS := $(filter-out $(EDITION_SOURCES:src/%.c=build/%.o),$(OBJECTS)) $(EDITION_SOURCES:src/%.c=build/historical/%.o)
-RAYLIB_OBJECTS := $(addprefix build/raylib/,rcore.o rshapes.o rtextures.o rtext.o rmodels.o raudio.o utils.o rglfw.o)
+RAYLIB_OBJECTS := $(addprefix build/raylib/,rcore.o rshapes.o rtextures.o rtext.o rmodels.o raudio.o rglfw.o)
 TEST_SOURCES := tests/tests.c
 # Many short parts keep the processor busy until the end. "make" runs seven at a time.
 TEST_PARTS := $(shell seq 1 21)
@@ -167,10 +168,10 @@ release: all android
 endif
 
 deps:
-	git submodule update --init --depth 1 vendor/raylib
+	git submodule update --init --depth 1 submodules/raylib
 
 check-raylib:
-	@test -n "$(RAYLIB_PATH)" || { echo "raylib 5.5 was not found. Run 'make deps' or set RAYLIB_PATH."; exit 1; }
+	@test -n "$(RAYLIB_PATH)" || { echo "raylib 6.2 was not found. Run 'make deps' or set RAYLIB_PATH."; exit 1; }
 
 build build/raylib build/historical build/macos build/test-data/historical dist:
 	mkdir -p $@

@@ -38,6 +38,22 @@ jobs:
         with:
           path: build/web/site
 
+  safari:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: gh run download "$GITHUB_RUN_ID" --name gabriel-test-build-web --dir dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node tests/safari.mjs
+
   # Only this job can publish, and it runs no code from the repository.
   publish:
     needs: build
