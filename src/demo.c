@@ -40,9 +40,9 @@ static bool Tap(Demo *demo, int finger, bool held, bool wanted) {
     return wanted;
 }
 
-static PilotInput HoldKeys(Demo *demo, PilotInput wanted, float sensitivity) {
+static PilotInput HoldKeys(Demo *demo, PilotInput wanted, float sensitivity, bool hover) {
     HeldKeys *keys = &demo->keys;
-    float wait = patience[demo->pilot.style];
+    float wait = patience[demo->pilot.style] * (hover ? 0.5f : 1.0f);
     int roll = LeanKeys(wanted.roll, demo->axes.lean.x, sensitivity, (int)keys->right - (int)keys->left, wait, &demo->debt.x);
     int pitch = LeanKeys(wanted.pitch, demo->axes.lean.y, sensitivity, (int)keys->climb - (int)keys->dive, wait, &demo->debt.y);
     float change = wanted.throttleChange;
@@ -124,7 +124,7 @@ PilotInput StepDemo(Demo *demo, const Settings *settings, const Mission *mission
         MoveThumbs(demo, &wanted, settings, flight);
         pilot = UpdateTouch(demo->fingers, demo->fingerCount, settings, flight, (Vector2){ 0 }).pilot;
     } else {
-        pilot = device == DEVICE_GAMEPAD ? HoldPad(demo, wanted) : HoldKeys(demo, wanted, settings->sensitivity);
+        pilot = device == DEVICE_GAMEPAD ? HoldPad(demo, wanted) : HoldKeys(demo, wanted, settings->sensitivity, flight->spec->engine == ENGINE_ROTOR);
     }
     TunePilot(&pilot, settings);
     return pilot;

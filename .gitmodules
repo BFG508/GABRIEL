@@ -14,3 +14,15 @@
 	path = submodules/raylib
 	url = https://github.com/raysan5/raylib.git
 	shallow = true
+[submodule "submodules/skills/taste-skill"]
+	path = submodules/skills/taste-skill
+	url = https://github.com/Leonxlnx/taste-skill.git
+	shallow = true
+[submodule "submodules/skills/make-interfaces-feel-better"]
+	path = submodules/skills/make-interfaces-feel-better
+	url = https://github.com/jakubkrehel/make-interfaces-feel-better.git
+	shallow = true
+[submodule "submodules/skills/demolab"]
+	path = submodules/skills/demolab
+	url = https://github.com/google-gemini/demolab.git
+	shallow = true

@@ -55,6 +55,20 @@ They are Git submodules in `submodules/skills`. Read the one that applies before
 
 If the folders are empty, run `git submodule update --init --depth 1`. Read what changed in a skill before you commit a newer version of it, because assistants follow it.
 
+## Optional interface skills
+
+Use these guides when they fit the task. Follow this project's language,
+visual identity and platform conventions.
+
+- For labels, instructions and error messages, read
+  `submodules/skills/taste-skill/skills/taste-copywriting/SKILL.md`.
+- For interaction feedback, spacing and motion, read
+  `submodules/skills/make-interfaces-feel-better/skills/make-interfaces-feel-better/SKILL.md`.
+- For web layouts, typography and visual hierarchy, read
+  `submodules/skills/demolab/skills/gemini-frontend-design/SKILL.md`.
+
+Fetch the pinned guides with `git submodule update --init --depth 1 -- submodules/skills`.
+
 ## Look of the game
 
 The look of GABRIEL wins over any default in a skill.
