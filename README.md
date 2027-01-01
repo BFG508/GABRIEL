@@ -1,8 +1,10 @@
-<p><img src=".github/assets/social-preview.png" alt="GABRIEL, a flight game in C and raylib. An SR-71 Blackbird with its afterburners on flies toward a gold ring in front of an island" width="100%"></p>
+<p><img src=".github/assets/social-preview.png" alt="GABRIEL, General Aviation &amp; Basic Raylib Interactive Engine Layer: a flight game in C and Raylib. An SR-71 Blackbird with its afterburners on flies toward a gold ring in front of an island" width="100%"></p>
 
 # GABRIEL
 
-GABRIEL is a flight game for Windows, Linux, macOS, Android and web browsers, written in C with [raylib](https://github.com/raysan5/raylib). The name means **G**eneral **A**viation & **B**asic **R**aylib **I**nteractive **E**ngine **L**ayer. You fly 21 aircraft through 75 missions, with a keyboard, a gamepad or a touch screen.
+**G**eneral **A**viation & **B**asic **R**aylib **I**nteractive **E**ngine **L**ayer
+
+GABRIEL is a flight game for Windows, Linux, macOS, Android and web browsers, written in C with [raylib](https://github.com/raysan5/raylib). You fly 21 aircraft through 75 missions, with a keyboard, a gamepad or a touch screen.
 
 **[Play in the browser](https://bfg508.github.io/GABRIEL/)**, or [download it](#install).
 
@@ -338,7 +340,7 @@ git submodule update --init --depth 1 submodules/skills
 
 ## License
 
-Copyright (c) 2026 BFG508. GABRIEL uses the [MIT license](LICENSE). You may use, change and share it, also in commercial projects, if you keep the copyright notice.
+Copyright (c) 2026-2027 BFG508. GABRIEL uses the [MIT license](LICENSE). You may use, change and share it, also in commercial projects, if you keep the copyright notice.
 
 | Component | License |
 |:---|:---|
